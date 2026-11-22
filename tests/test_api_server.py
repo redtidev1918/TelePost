@@ -374,6 +374,33 @@ class TestSubmission:
 
 class TestNotification:
     @pytest.mark.asyncio
+    async def test_pending_notice_is_retryable_until_telegram_ack(self, monkeypatch, tmp_path):
+        from database import db_manager
+        monkeypatch.setattr(db_manager, "DB_PATH", str(tmp_path / "notifications.db"))
+        await db_manager.init_db()
+        monkeypatch.setattr(api_server, "REVIEW_CHAT_ID", -100123)
+        app, _ = _make_app(monkeypatch, _TOKEN_ROW)
+        client = await _client(app)
+        headers = {"Authorization": "Bearer tp_ok"}
+        payload = {"text": "Schedule timed out", "idempotency_key": "fixture:timeout"}
+        owner = _TOKEN_ROW["telegram_user_id"]
+        await db_manager.claim_api_notification(owner, payload["idempotency_key"])
+        try:
+            pending = await client.post("/api/v1/notifications", headers=headers, json=payload)
+            assert pending.status == 503
+            assert (await pending.json())["error"]["code"] == "notification_pending"
+            assert not await db_manager.api_notification_sent(owner, payload["idempotency_key"])
+
+            await db_manager.release_api_notification(owner, payload["idempotency_key"])
+            retry = await client.post("/api/v1/notifications", headers=headers, json=payload)
+            assert retry.status == 201
+            replay = await client.post("/api/v1/notifications", headers=headers, json=payload)
+            assert (await replay.json())["data"]["status"] == "duplicate"
+            assert await db_manager.api_notification_sent(owner, payload["idempotency_key"])
+        finally:
+            await client.close()
+
+    @pytest.mark.asyncio
     async def test_sends_idempotent_review_chat_notice(self, monkeypatch, tmp_path):
         from database import db_manager
         monkeypatch.setattr(db_manager, "DB_PATH", str(tmp_path / "notifications.db"))
