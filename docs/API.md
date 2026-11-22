@@ -266,7 +266,8 @@ curl -X POST 'https://example.com/api/bot1/v1/notifications' \
 ```
 
 `REVIEW_CHAT_ID` 必须已配置。`text` 最长 2000 字符；同一 Telegram 用户下重复的
-`idempotency_key` 返回 `duplicate`。发送失败会释放占位，允许 outbox 安全重试。
+`idempotency_key` 有已发送回执时返回 HTTP 201 和 `duplicate`。发送尚未完成时返回
+HTTP 503 和 `notification_pending`，调用方应使用同一个键重试。发送失败会释放占位。
 
 ## 响应
 

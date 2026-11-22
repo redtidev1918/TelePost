@@ -1165,6 +1165,18 @@ async def claim_api_notification(telegram_user_id: int, idempotency_key: str) ->
         return cursor.rowcount == 1
 
 
+async def api_notification_sent(telegram_user_id: int, idempotency_key: str) -> bool:
+    async with get_db() as conn:
+        cursor = await conn.execute(
+            """
+            SELECT 1 FROM api_notifications
+            WHERE telegram_user_id = ? AND idempotency_key = ? AND status = 'sent'
+            """,
+            (telegram_user_id, idempotency_key),
+        )
+        return await cursor.fetchone() is not None
+
+
 async def mark_api_notification_sent(
     telegram_user_id: int,
     idempotency_key: str,

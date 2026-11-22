@@ -32,6 +32,7 @@ from utils.api_tokens import authenticate
 from utils.cache import TTLCache
 from utils.file_validator import create_file_validator
 from database.db_manager import (
+    api_notification_sent,
     claim_api_notification,
     mark_api_notification_sent,
     release_api_notification,
@@ -2073,12 +2074,13 @@ def add_api_routes(web_app, application) -> None:
         user_id = token_row["telegram_user_id"]
         if key:
             try:
-                claimed = await claim_api_notification(user_id, key)
+                if not await claim_api_notification(user_id, key):
+                    if await api_notification_sent(user_id, key):
+                        return _ok({"status": "duplicate"}, status=201)
+                    return _error(503, "notification_pending", "通知处理中，请重试")
             except Exception:
                 logger.error("API 通知幂等状态持久化失败", exc_info=True)
                 return _error(503, "notification_state_failed", "通知状态暂时不可用，请稍后重试")
-            if not claimed:
-                return _ok({"status": "duplicate"}, status=201)
         try:
             message = await bot.send_message(
                 chat_id=REVIEW_CHAT_ID,
@@ -2859,13 +2861,7 @@ def add_api_routes(web_app, application) -> None:
             return _error(503, "review_chat_not_configured", "未配置审核群，请重试")
         # Reserved service namespace: token rotation must not change slot identity.
         if not await claim_api_notification(0, key):
-            async with _db_manager.get_db() as conn:
-                cur = await conn.execute(
-                    "SELECT status FROM api_notifications "
-                    "WHERE telegram_user_id=0 AND idempotency_key=?", (key,),
-                )
-                receipt = await cur.fetchone()
-            if receipt is not None and receipt["status"] == "sent":
+            if await api_notification_sent(0, key):
                 return _ok({"ok": True, "replayed": True, "delivered": True,
                             "status": status})
             return _error(503, "notification_pending", "通知处理中，请重试")

@@ -677,7 +677,7 @@ paths:
             schema: {$ref: '#/components/schemas/NotificationRequest'}
       responses:
         '201':
-          description: Notification accepted
+          description: Notification was sent or a sent receipt already exists
           content:
             application/json:
               schema:
@@ -687,10 +687,8 @@ paths:
                   data:
                     type: object
                     properties:
-                      status: {type: string, const: sent}
+                      status: {type: string, enum: [notified, duplicate]}
                       message_id: {type: integer}
-        '200':
-          description: Duplicate idempotency key
         '400': {$ref: '#/components/responses/unauthorized'}
         '409':
           description: Review chat not configured
@@ -699,6 +697,11 @@ paths:
               schema: {$ref: '#/components/schemas/ErrorResponse'}
         '502':
           description: Telegram delivery failed
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ErrorResponse'}
+        '503':
+          description: Notification is pending or its receipt is unavailable. Retry with the same key.
           content:
             application/json:
               schema: {$ref: '#/components/schemas/ErrorResponse'}

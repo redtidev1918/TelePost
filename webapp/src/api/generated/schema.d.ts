@@ -622,14 +622,7 @@ export interface paths {
                 };
             };
             responses: {
-                /** @description Duplicate idempotency key */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content?: never;
-                };
-                /** @description Notification accepted */
+                /** @description Notification was sent or a sent receipt already exists */
                 201: {
                     headers: {
                         [name: string]: unknown;
@@ -638,8 +631,8 @@ export interface paths {
                         "application/json": {
                             ok?: boolean;
                             data?: {
-                                /** @constant */
-                                status?: "sent";
+                                /** @enum {string} */
+                                status?: "notified" | "duplicate";
                                 message_id?: number;
                             };
                         };
@@ -657,6 +650,15 @@ export interface paths {
                 };
                 /** @description Telegram delivery failed */
                 502: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Notification is pending or its receipt is unavailable. Retry with the same key. */
+                503: {
                     headers: {
                         [name: string]: unknown;
                     };
