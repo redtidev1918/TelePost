@@ -86,7 +86,7 @@ See the [Installation guide](https://github.com/redtidev1918/TelePost/blob/main/
    `./telepost-macos-arm64` on Linux / macOS; `telepost` for pip. Docker users configure
    environment variables as described in the installation guide; no wizard or `config.ini` is required.
 4. **Make a first submission**: Send or forward photos, videos, GIFs, audio or files in a private
-   chat with the bot, then tap **Open preview**. The attachment caption can fill the note, and its
+   chat with the bot, then follow the reply to add tags or preview the draft. The attachment caption can fill the note, and its
    hashtags are imported automatically. Check that you have at least one attachment and one tag,
    then tap **✅ Publish** (or **✅ Submit for review** when chat review is on).
 

@@ -12,13 +12,13 @@ async def test_photo_appends_media(mock_telegram_update, mock_telegram_context):
     mock_telegram_update.message.photo = [photo]
     mock_telegram_update.message.reply_text = AsyncMock()
 
-    with patch("handlers.upload.get_session", new=AsyncMock(return_value={"image_id": "[]", "document_id": "[]"})), \
+    with patch("handlers.upload.get_session", new=AsyncMock(return_value={"image_id": "[]", "document_id": "[]", "tags": ""})), \
          patch("handlers.upload.append_entry", new=AsyncMock(return_value=1)):
         from handlers.upload import handle_upload
         result = await handle_upload(mock_telegram_update, mock_telegram_context)
 
     assert result == STATE["UPLOAD"]
-    assert "已接收媒体" in mock_telegram_update.message.reply_text.await_args.args[0]
+    assert "包含 1 个附件" in mock_telegram_update.message.reply_text.await_args.args[0]
 
 
 @pytest.mark.asyncio
@@ -34,13 +34,13 @@ async def test_document_appends_file_in_mixed(mock_telegram_update, mock_telegra
 
     with patch("handlers.upload.BOT_MODE", "MIXED"), \
          patch("handlers.upload._file_validator.validate", return_value=(True, "")), \
-         patch("handlers.upload.get_session", new=AsyncMock(return_value={"image_id": "[]", "document_id": "[]"})), \
+         patch("handlers.upload.get_session", new=AsyncMock(return_value={"image_id": "[]", "document_id": "[]", "tags": ""})), \
          patch("handlers.upload.append_entry", new=AsyncMock(return_value=1)):
         from handlers.upload import handle_upload
         result = await handle_upload(mock_telegram_update, mock_telegram_context)
 
     assert result == STATE["UPLOAD"]
-    assert "已接收文件" in mock_telegram_update.message.reply_text.await_args.args[0]
+    assert "包含 1 个附件" in mock_telegram_update.message.reply_text.await_args.args[0]
 
 
 @pytest.mark.asyncio
@@ -67,7 +67,7 @@ async def test_rejects_upload_after_configured_limit(mock_telegram_update, mock_
     photo = MagicMock(file_id="f101")
     mock_telegram_update.message.photo = [photo]
     mock_telegram_update.message.reply_text = AsyncMock()
-    session = {"image_id": "[" + ",".join(f'"photo:f{i}"' for i in range(100)) + "]", "document_id": "[]"}
+    session = {"image_id": "[" + ",".join(f'"photo:f{i}"' for i in range(100)) + "]", "document_id": "[]", "tags": ""}
 
     with patch("handlers.upload.MAX_SUBMISSION_FILES", 100), \
          patch("handlers.upload.get_session", new=AsyncMock(return_value=session)), \
@@ -118,25 +118,24 @@ async def test_upload_confirmation_shows_progress(mock_telegram_update, mock_tel
     mock_telegram_update.message.photo = [photo]
     mock_telegram_update.message.reply_text = AsyncMock()
 
-    with patch("handlers.upload.get_session", new=AsyncMock(return_value={"image_id": '["photo:f0"]', "document_id": "[]"})), \
+    with patch("handlers.upload.get_session", new=AsyncMock(return_value={"image_id": '["photo:f0"]', "document_id": "[]", "tags": ""})), \
          patch("handlers.upload.append_entry", new=AsyncMock(return_value=2)):
         from handlers.upload import handle_upload
         result = await handle_upload(mock_telegram_update, mock_telegram_context)
 
     assert result == STATE["UPLOAD"]
     text = mock_telegram_update.message.reply_text.await_args.args[0]
-    assert "已接收媒体" in text
-    assert "当前 2/100 个" in text
-    assert "打开预览" in text
+    assert "已存为投稿草稿" in text
+    assert "包含 2 个附件" in text
+    assert "填写标签" in text
 
 
 @pytest.mark.asyncio
 @pytest.mark.unit
-async def test_prompt_upload_explains_preview_fields(mock_telegram_update, mock_telegram_context):
+async def test_prompt_upload_points_to_receipt(mock_telegram_update, mock_telegram_context):
     from handlers.upload import prompt_upload
     mock_telegram_update.message.reply_text = AsyncMock()
     result = await prompt_upload(mock_telegram_update, mock_telegram_context)
     assert result == STATE["UPLOAD"]
     text = mock_telegram_update.message.reply_text.await_args.args[0]
-    assert "标签、标题、简介和链接" in text
-    assert "打开预览" in text
+    assert "按接收回执上的按钮继续投稿" in text

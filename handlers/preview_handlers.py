@@ -193,11 +193,15 @@ async def handle_edit_field_callback(update: Update, context: CallbackContext) -
     prompt = MessageFormatter.edit_prompt(field) if field in _EDIT_FIELDS else None
     if not prompt:
         return STATE["PREVIEW"]
-    context.user_data["edit_field"] = field
     try:
         await update.callback_query.answer()
     except Exception:
         pass
+    return await begin_field_edit(update, context, field, prompt)
+
+
+async def begin_field_edit(update: Update, context: CallbackContext, field: str, prompt: str) -> int:
+    context.user_data["edit_field"] = field
     try:
         await update.callback_query.edit_message_text(prompt, parse_mode="HTML")
     except Exception:

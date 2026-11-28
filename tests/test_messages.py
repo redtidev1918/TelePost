@@ -363,21 +363,20 @@ class TestSubmissionFlowCopy:
             text = MessageFormatter.submit_hint(mode, max_files=100)
             assert "直接上传" in text
             assert "最多 100 个" in text or "合计最多 100 个" in text
-            assert "打开预览" in text
+            assert "填写标签或预览投稿" in text
             assert "下一步" in text
 
     @pytest.mark.unit
-    def test_upload_received_keeps_stable_substring(self):
+    def test_upload_received_points_to_next_step(self):
         from ui.messages import MessageFormatter
-        assert "已接收媒体" in MessageFormatter.upload_received("media", 3, 10)
-        assert "已接收文件" in MessageFormatter.upload_received("document", 2, 10)
+        assert "发完后点「填写标签」" in MessageFormatter.upload_received(3, has_tags=False)
+        assert "发完后点「预览投稿」" in MessageFormatter.upload_received(2, has_tags=True)
 
     @pytest.mark.unit
     def test_prompt_upload_explains_preview_fields(self):
         from ui.messages import MessageFormatter
         text = MessageFormatter.prompt_upload_text()
-        assert "标签、标题、简介和链接" in text
-        assert "打开预览" in text
+        assert "按接收回执上的按钮继续投稿" in text
 
     @pytest.mark.unit
     def test_session_expired_gives_recovery(self):

@@ -40,7 +40,7 @@ class MessageFormatter:
         basic_help = tr("""📚 <b>使用帮助</b>
 
 <b>📝 投稿</b>
-直接发送或转发图片、文件，点「打开预览」。
+直接发送或转发图片、文件。发完后，按回执提示填写标签或预览投稿。
 至少一个附件和一个标签必填，标题、简介和链接选填。
 /submit 开始投稿
 /done_media 完成上传、打开预览（也可点击按钮）
@@ -351,7 +351,7 @@ class MessageFormatter:
 
 <b>投稿流程</b>
 1️⃣ 直接发送或转发媒体、文件
-2️⃣ 点「打开预览」，检查附件和标签
+2️⃣ 发完后点「填写标签」或「预览投稿」
 3️⃣ 点按钮发布或提交审核
 
 <b>小提示</b>
@@ -369,8 +369,8 @@ class MessageFormatter:
             tr("""
 
 📋 <b>下一步</b>
-1️⃣ 上传后点「打开预览」
-2️⃣ 检查标签（必填），按需填写标题、简介和链接
+1️⃣ 发完附件后，按回执提示填写标签或预览投稿
+2️⃣ 在预览中按需填写标题、简介和链接
 3️⃣ 确认无误后点击按钮发布 / 提交审核
 
 💡 <b>小提示</b>
@@ -403,13 +403,22 @@ class MessageFormatter:
         ) + common
 
     @staticmethod
-    def upload_received(kind: str, total: int, max_files: int) -> str:
+    def upload_received(total: int, *, has_tags: bool) -> str:
         """每条媒体/文件成功入库后的计数提示。"""
-        label = tr('文件') if kind == "document" else tr('媒体')
-        return (
-            tr("""✅ 已接收{p0}，当前 {p1}/{p2} 个。
-可继续添加附件，或点「打开预览」检查标签并提交。""").format(p0=label, p1=total, p2=max_files)
+        receipt = tr("""已存为投稿草稿，包含 {p0} 个附件。
+继续发图或文件，会加到这份草稿。""").format(p0=total)
+        next_step = (
+            tr('草稿已有标签。发完后点「预览投稿」，检查无误再确认提交。')
+            if has_tags else
+            tr('投稿至少需要一个标签。发完后点「填写标签」。')
         )
+        return f"{receipt}\n\n{next_step}"
+
+    @staticmethod
+    def upload_tags_prompt() -> str:
+        return tr("""发一条消息填写标签，多个标签可以用逗号分隔。例如「风景, 插画」。
+
+填好后会显示投稿预览，由你确认提交。""")
 
     @staticmethod
     def upload_supported_types() -> str:
@@ -419,7 +428,7 @@ class MessageFormatter:
 • 🖼️ 图片 / 📹 视频 / GIF / 音频：直接发送
 • 📦 压缩包 / PDF 等：以附件发送
 
-🏷️ 上传后点「打开预览」编辑标签、标题、简介和链接。""")
+发完附件后，按接收回执上的按钮继续投稿。""")
         )
 
     @staticmethod
@@ -451,7 +460,7 @@ class MessageFormatter:
         return (
             tr("""⚠️ 单条投稿最多 {p0} 个文件。
 
-点「打开预览」检查当前草稿。""").format(p0=max_files)
+点下方按钮继续完成这份投稿。""").format(p0=max_files)
         )
 
     @staticmethod
@@ -480,7 +489,7 @@ class MessageFormatter:
 • 🖼️ 图片 / 📹 视频 / GIF / 音频：直接发送
 • 📦 压缩包 / PDF 等：以附件发送
 
-🏷️ 标签、标题、简介和链接可在「打开预览」后编辑。""")
+发完附件后，按接收回执上的按钮继续投稿。""")
         )
 
     @staticmethod

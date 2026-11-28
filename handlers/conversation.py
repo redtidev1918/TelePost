@@ -65,7 +65,7 @@ def build_submission_conversation(*, persistent: bool = False) -> ConversationHa
             STATE["UPLOAD"]: [
                 CommandHandler("done_media", _exclusive(done_upload)),
                 CommandHandler("skip_media", _exclusive(skip_upload)),
-                CallbackQueryHandler(_exclusive(done_upload), pattern="^submission_preview$"),
+                CallbackQueryHandler(_exclusive(done_upload), pattern="^submission_(preview|tags)$"),
                 private_upload,
                 MessageHandler(_SUBMISSION_MEDIA, _exclusive(handle_upload)),
                 MessageHandler(filters.TEXT & ~filters.COMMAND, _exclusive(prompt_upload)),

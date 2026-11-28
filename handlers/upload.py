@@ -30,9 +30,12 @@ logger = logging.getLogger(__name__)
 _file_validator = create_file_validator(ALLOWED_FILE_TYPES, BLOCKED_FILE_TYPES)
 
 
-def _upload_actions() -> InlineKeyboardMarkup:
+def _upload_actions(has_tags: bool) -> InlineKeyboardMarkup:
     return InlineKeyboardMarkup([[
-        InlineKeyboardButton(tr('打开预览'), callback_data="submission_preview"),
+        InlineKeyboardButton(
+            tr('预览投稿') if has_tags else tr('填写标签'),
+            callback_data="submission_preview" if has_tags else "submission_tags",
+        ),
     ]])
 
 
@@ -81,6 +84,7 @@ async def handle_upload(update: Update, context: CallbackContext, *,
         return unchanged
 
     session = await get_session(user_id)
+    has_tags = bool(session and (session["tags"] or "").strip())
     start_options = {}
     other_count = 0
     if session is None:
@@ -100,7 +104,7 @@ async def handle_upload(update: Update, context: CallbackContext, *,
         if media_count + doc_count >= MAX_SUBMISSION_FILES:
             await message.reply_text(
                 MessageFormatter.upload_max_files(MAX_SUBMISSION_FILES),
-                parse_mode="HTML", reply_markup=_upload_actions(),
+                parse_mode="HTML", reply_markup=_upload_actions(has_tags),
             )
             return STATE["UPLOAD"]
 
@@ -119,9 +123,12 @@ async def handle_upload(update: Update, context: CallbackContext, *,
         await message.reply_text(MessageFormatter.session_expired(), parse_mode="HTML")
         return ConversationHandler.END
 
+    if hashtags and not has_tags:
+        draft = await get_session(user_id)
+        has_tags = bool(draft and (draft["tags"] or "").strip())
     await message.reply_text(
-        MessageFormatter.upload_received(kind, count + other_count, MAX_SUBMISSION_FILES),
-        parse_mode="HTML", reply_markup=_upload_actions(),
+        MessageFormatter.upload_received(count + other_count, has_tags=has_tags),
+        parse_mode="HTML", reply_markup=_upload_actions(has_tags),
     )
     return STATE["UPLOAD"]
 
@@ -130,11 +137,16 @@ async def done_upload(update: Update, context: CallbackContext) -> int:
     """完成上传：校验至少有内容后进入预览。"""
     user_id = update.effective_user.id
     session = await get_session(user_id)
-    if update.callback_query:
+    query = update.callback_query
+    start_tag_edit = (
+        query and query.data == "submission_tags"
+        and session and not (session["tags"] or "").strip()
+    )
+    if query:
         try:
-            await update.callback_query.answer()
+            await query.answer()
         except TelegramError:
-            logger.debug("上传预览按钮确认失败", exc_info=True)
+            logger.debug("上传继续按钮确认失败", exc_info=True)
     message = update.effective_message
     if session is None:
         await message.reply_text(MessageFormatter.session_expired(), parse_mode="HTML")
@@ -153,7 +165,9 @@ async def done_upload(update: Update, context: CallbackContext) -> int:
         await message.reply_text(MessageFormatter.upload_requires_content("any"), parse_mode="HTML")
         return STATE["UPLOAD"]
 
-    from handlers.preview_handlers import show_submission_preview
+    from handlers.preview_handlers import begin_field_edit, show_submission_preview
+    if start_tag_edit:
+        return await begin_field_edit(update, context, "edit_tag", MessageFormatter.upload_tags_prompt())
     return await show_submission_preview(update, context, include_media=True)
 
 
@@ -164,9 +178,7 @@ async def skip_upload(update: Update, context: CallbackContext) -> int:
 
 async def prompt_upload(update: Update, context: CallbackContext) -> int:
     """上传阶段收到文字时的提示。"""
-    await update.message.reply_text(
-        MessageFormatter.prompt_upload_text(), parse_mode="HTML", reply_markup=_upload_actions(),
-    )
+    await update.message.reply_text(MessageFormatter.prompt_upload_text(), parse_mode="HTML")
     return STATE["UPLOAD"]
 
 

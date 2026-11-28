@@ -155,11 +155,11 @@ async def test_full_submission_conversation(monkeypatch, tmp_path):
 
     # 2) 发媒体
     await process(_photo_update())
-    assert any("已接收媒体" in t for k, t in bot.outbox if k == "text")
+    assert any("包含 1 个附件" in t for k, t in bot.outbox if k == "text")
 
     # 3) 发文档
     await process(_doc_update())
-    assert any("已接收文件" in t for k, t in bot.outbox if k == "text")
+    assert any("包含 2 个附件" in t for k, t in bot.outbox if k == "text")
 
     # 4) 完成上传 → 预览
     await process(_text_update("/done_media"))

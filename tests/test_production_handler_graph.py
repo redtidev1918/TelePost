@@ -145,6 +145,7 @@ async def test_forwarded_album_starts_draft_and_imports_caption_and_tags(product
         document=Document("d1", "du1", file_name="example.pdf", mime_type="application/pdf"),
     ))
     assert len(bot.outbox) == 3
+    assert "草稿已有标签" in bot.outbox[-1]
     assert bot.keyboards[-1].inline_keyboard[0][0].callback_data == "submission_preview"
     draft = await get_session(42)
     assert draft["image_id"] == '["photo:ph20", "photo:ph21"]'
@@ -176,9 +177,10 @@ async def test_direct_photo_requires_tags_and_replayed_update_cannot_restart_dra
     await _process(app, bot, _message_update(photo=True, update_id=20))
     await _process(app, bot, _message_update(photo=True, update_id=20))
     assert (await get_session(42))["image_id"] == '["photo:ph20"]'
-    await _process(app, bot, _callback_update("submission_preview"))
-    assert bot.keyboards[-1].inline_keyboard[0][0].callback_data == "edit_tag"
-    await _process(app, bot, _callback_update("edit_tag"))
+    assert bot.keyboards[-1].inline_keyboard[0][0].callback_data == "submission_tags"
+    await _process(app, bot, _callback_update("submission_tags"))
+    assert _submission_conversation(app)._conversations[(42, 42)] == STATE["EDIT"]
+    assert "填好后会显示投稿预览" in bot.outbox[-1]
     await _process(app, bot, _message_update("#海岸", update_id=23))
     assert bot.keyboards[-1].inline_keyboard[0][0].callback_data == "publish"
     await _process(app, bot, _callback_update("cancel"))

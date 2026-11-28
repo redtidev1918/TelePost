@@ -8,7 +8,7 @@
 私聊发送或转发附件；也可用 /submit 或“开始投稿”
         │
         ▼
-UPLOAD ──「打开预览」或 /done_media ───▶ PREVIEW
+UPLOAD ──「预览投稿」或 /done_media ────▶ PREVIEW
   ▲                                      │   │
   └──────────── 补充媒体 ────────────────┘   ├─ 确认 → 发布/审核
                                              └─ 编辑 → EDIT → PREVIEW
@@ -16,6 +16,7 @@ UPLOAD ──「打开预览」或 /done_media ───▶ PREVIEW
 
 状态常量在 `models/state.py`；处理器分别位于 `handlers/upload.py`、
 `handlers/preview_handlers.py` 和 `handlers/publish.py`。
+草稿缺少标签时，「填写标签」从 UPLOAD 直接进入 EDIT，保存标签后显示预览。
 
 ## 持久化边界
 
@@ -88,7 +89,7 @@ pending ──点「发布」──▶ publishing ──成功──▶ publishe
 以下文案/交互约定有测试锚定（`tests/test_upload.py`、
 `tests/test_preview_pagination.py`），改动时同步更新：
 
-- 私聊收到支持的媒体或文件时，自动建草稿。回执显示当前附件数量和「打开预览」按钮。
+- 私聊收到支持的媒体或文件时，自动建草稿。回执显示草稿中的附件数量，引导用户发完后点「填写标签」或「预览投稿」。
 - 附件说明在简介为空时自动填入。Telegram 标记的 `#标签` 与现有标签合并并去重。
   标题、简介和链接可在预览中修改或留空。提交至少需要一个附件和一个标签。
 - 预览文字与真实频道 caption 同源（`channel_caption()`）；文档文件名不再另造列表。
@@ -99,7 +100,7 @@ pending ──点「发布」──▶ publishing ──成功──▶ publishe
 
 ## 聊天 vs Mini App 预览的边界
 
-- **聊天（私聊）预览是本机器人的真实渠道预览**：首次点「打开预览」或发 `/done_media` 时，
+- **聊天（私聊）预览是本机器人的真实渠道预览**：首次进入预览时，
   机器人会把已传的媒体/文件**以真实 Telegram 媒体**再次发进私聊（照片合并成相册、
   video/animation/audio/document 单独发送），随后附一条文字+按钮的控制消息。
   每次投稿只发一次（`preview_media_sent` 标记），后续编辑刷新只改文字控制消息，
