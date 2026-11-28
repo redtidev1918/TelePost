@@ -8,6 +8,13 @@
 > 发布说明面向普通用户：写「对用户有什么改变」，不写内部实现细节（模块名、函数名、配置键）；
 > 技术细节放进代码注释或 `docs/`。每个 Release 的正文由本文件对应版本段自动生成。
 
+## [2.85.0](https://github.com/redtidev1918/TelePost/compare/v2.84.15...v2.85.0) (2026-11-28)
+
+
+### Features
+
+* **chat:** start submissions from attachments ([#399](https://github.com/redtidev1918/TelePost/issues/399)) ([9aa3750](https://github.com/redtidev1918/TelePost/commit/9aa37502c654c73204f7814b7aaa48c668c1f1d7))
+
 ## [2.84.15](https://github.com/redtidev1918/TelePost/compare/v2.84.14...v2.84.15) (2026-11-22)
 
 
