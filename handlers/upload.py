@@ -6,7 +6,7 @@ utils.submission.classify_message 单一实现，媒体与文档共享一个状�
 """
 import logging
 
-from telegram import InlineKeyboardButton, InlineKeyboardMarkup, MessageEntity, Update
+from telegram import InlineKeyboardButton, InlineKeyboardMarkup, MessageEntity, ReplyKeyboardRemove, Update
 from telegram.error import TelegramError
 from telegram.ext import ConversationHandler, CallbackContext
 
@@ -19,7 +19,7 @@ from config.settings import (
     MAX_SUBMISSION_FILES,
 )
 from models.state import STATE
-from handlers.mode_selection import can_start_submission
+from handlers.mode_selection import can_start_submission, submit
 from ui.i18n import tr
 from ui.messages import MessageFormatter
 from utils.file_validator import create_file_validator
@@ -37,6 +37,32 @@ def _upload_actions(has_tags: bool) -> InlineKeyboardMarkup:
             callback_data="submission_preview" if has_tags else "submission_tags",
         ),
     ]])
+
+
+async def _send_upload_receipt(message, total: int, has_tags: bool) -> None:
+    await message.reply_text(
+        MessageFormatter.upload_received(total, has_tags=has_tags),
+        parse_mode="HTML", reply_markup=_upload_actions(has_tags),
+    )
+
+
+async def open_submission_menu(update: Update, context: CallbackContext) -> int:
+    """打开投稿菜单入口，存在草稿时恢复上传操作。"""
+    draft = await get_session(update.effective_user.id)
+    if draft is None:
+        return await submit(update, context)
+    if not await can_start_submission(update, context, consume_quota=False):
+        return ConversationHandler.END
+    context.user_data.pop("edit_field", None)
+    total = len(_parse(draft["image_id"])) + len(_parse(draft["document_id"]))
+    if total:
+        await _send_upload_receipt(update.message, total, bool((draft["tags"] or "").strip()))
+    else:
+        await update.message.reply_text(
+            MessageFormatter.submit_hint(BOT_MODE, MAX_SUBMISSION_FILES), parse_mode="HTML",
+            reply_markup=ReplyKeyboardRemove(),
+        )
+    return STATE["UPLOAD"]
 
 
 async def handle_private_upload(update: Update, context: CallbackContext) -> int | None:
@@ -126,10 +152,7 @@ async def handle_upload(update: Update, context: CallbackContext, *,
     if hashtags and not has_tags:
         draft = await get_session(user_id)
         has_tags = bool(draft and (draft["tags"] or "").strip())
-    await message.reply_text(
-        MessageFormatter.upload_received(count + other_count, has_tags=has_tags),
-        parse_mode="HTML", reply_markup=_upload_actions(has_tags),
-    )
+    await _send_upload_receipt(message, count + other_count, has_tags)
     return STATE["UPLOAD"]
 
 

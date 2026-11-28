@@ -189,9 +189,9 @@ async def check_conversation_timeout(update: Update, context: CallbackContext) -
             except Exception as e:
                 logger.error(f"发送超时通知失败: {e}")
 
-            from handlers.conversation import PRIVATE_SUBMISSION_MEDIA
-            if PRIVATE_SUBMISSION_MEDIA.check_update(update):
-                return  # 用这条新附件开始下一份投稿。
+            from handlers.conversation import PRIVATE_SUBMISSION_MEDIA, SUBMISSION_MENU
+            if (PRIVATE_SUBMISSION_MEDIA | SUBMISSION_MENU).check_update(update):
+                return  # 本次发来的附件或菜单操作继续开启下一份投稿。
             # 普通文字收到超时通知后不再进入后续处理器。
             raise ApplicationHandlerStop()
 

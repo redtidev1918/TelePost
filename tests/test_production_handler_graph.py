@@ -217,6 +217,51 @@ async def test_start_submission_is_owned_once_by_production_graph(production_app
 
 
 @pytest.mark.asyncio
+@pytest.mark.parametrize("phase", ["UPLOAD", "PREVIEW", "EDIT"])
+async def test_start_submission_menu_resumes_existing_draft(production_app, phase):
+    from utils.submission import get_session, update_fields
+
+    app, bot = production_app
+    await _process(app, bot, _message_update(photo=True, update_id=20))
+    await update_fields(42, tags="#海岸", note="示例简介")
+    if phase != "UPLOAD":
+        await _process(app, bot, _callback_update("submission_preview", update_id=21))
+    if phase == "EDIT":
+        await _process(app, bot, _callback_update("edit_note", update_id=22))
+    assert _submission_conversation(app)._conversations[(42, 42)] == STATE[phase]
+    bot.outbox.clear()
+
+    await _process(app, bot, _message_update("📝 开始投稿", update_id=23))
+
+    assert len(bot.outbox) == 1
+    assert "已存为投稿草稿" in bot.outbox[0]
+    assert bot.keyboards[-1].inline_keyboard[0][0].callback_data == "submission_preview"
+    assert _submission_conversation(app)._conversations[(42, 42)] == STATE["UPLOAD"]
+    draft = await get_session(42)
+    assert draft["image_id"] == '["photo:ph20"]'
+    assert draft["tags"] == "#海岸"
+    assert draft["note"] == "示例简介"
+
+
+@pytest.mark.asyncio
+async def test_start_submission_menu_opens_new_draft_after_expiration(production_app):
+    from database.db_manager import get_db
+    from utils.submission import get_session
+
+    app, bot = production_app
+    await _process(app, bot, _message_update(photo=True, update_id=20))
+    async with get_db() as conn:
+        await conn.execute("UPDATE submissions SET timestamp=1 WHERE user_id=42")
+    bot.outbox.clear()
+
+    await _process(app, bot, _message_update("📝 开始投稿", update_id=21))
+
+    assert any("已超时" in text for text in bot.outbox)
+    assert "请直接上传内容" in bot.outbox[-1]
+    assert (await get_session(42))["image_id"] == "[]"
+
+
+@pytest.mark.asyncio
 @pytest.mark.parametrize("button", ["📝 New submission", "📝 开始投稿"])
 async def test_english_bot_keyboard_completes_submission_flow(production_app, monkeypatch, button):
     from config import settings
