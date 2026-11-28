@@ -22,7 +22,7 @@ class MessageFormatter:
 🎭 身份：{p1}
 
 📌 <b>快速开始</b>
-点击下方「开始投稿」，或发送 /submit
+直接发送或转发图片、文件即可开始投稿。
 
 📚 <b>常用功能</b>
 /submit 开始投稿
@@ -31,9 +31,7 @@ class MessageFormatter:
 /myposts 我的投稿
 /hot 全部热榜
 /hotweek 本周热榜
-/help 完整帮助
-
-💡 <i>想直接投稿？发送 /submit 就开始。</i>""").format(p0=username, p1=role)
+/help 完整帮助""").format(p0=username, p1=role)
         )
     
     @staticmethod
@@ -42,9 +40,10 @@ class MessageFormatter:
         basic_help = tr("""📚 <b>使用帮助</b>
 
 <b>📝 投稿</b>
+直接发送或转发图片、文件，点「打开预览」。
+至少一个附件和一个标签必填，标题、简介和链接选填。
 /submit 开始投稿
-/done_media 完成上传、打开预览
-/skip_media 跳过媒体，直接进入预览
+/done_media 完成上传、打开预览（也可点击按钮）
 /cancel 取消投稿
 
 <b>🔥 热榜</b>
@@ -322,7 +321,7 @@ class MessageFormatter:
             "blacklist": tr("""🚫 你已被加入黑名单，无法投稿。
 
 如有疑问请联系管理员。"""),
-            "session": tr('❌ 投稿会话已过期，请发送 /submit 重新开始。'),
+            "session": MessageFormatter.session_expired(),
             "invalid_format": tr('❌ 格式错误，请检查输入后重试。'),
             "not_found": tr('❌ 未找到相关内容，换个关键词试试吧。'),
             "rate_limit": tr('⏰ 操作太频繁，请稍等片刻再试。')
@@ -351,16 +350,14 @@ class MessageFormatter:
 • 📁 压缩包 / PDF 等文档附件
 
 <b>投稿流程</b>
-1️⃣ 发送 /submit 开始
-2️⃣ 上传内容（选填标签、标题、简介、链接）
-3️⃣ 发送 /done_media 打开预览
-4️⃣ 修改确认后发布 / 提交审核
+1️⃣ 直接发送或转发媒体、文件
+2️⃣ 点「打开预览」，检查附件和标签
+3️⃣ 点按钮发布或提交审核
 
 <b>小提示</b>
-• 内容里加 #标签 更容易被发现
+• 附件自带的说明可填入简介，说明里的 #标签 会自动加入
+• 附件和标签必填，标题、简介、链接选填
 • 随时发送 /cancel 取消投稿
-
-<i>准备好了吗？发送 /submit 开始！</i>
 """)
     
     # ── 投稿流程文案（UPLOAD → PREVIEW → EDIT 各阶段集中在此） ──────────────
@@ -372,8 +369,8 @@ class MessageFormatter:
             tr("""
 
 📋 <b>下一步</b>
-1️⃣ 继续上传内容，或发送 /done_media 打开预览
-2️⃣ 在预览页填写标签（必填）、标题、简介、链接
+1️⃣ 上传后点「打开预览」
+2️⃣ 检查标签（必填），按需填写标题、简介和链接
 3️⃣ 确认无误后点击按钮发布 / 提交审核
 
 💡 <b>小提示</b>
@@ -386,7 +383,7 @@ class MessageFormatter:
 请直接上传图片、视频、GIF 或音频
 • 最多 {p0} 个
 • 每收到一条会显示当前数量
-• 上传完成发送 /done_media 打开预览，或 /cancel 取消""").format(p0=max_files)
+• 也可转发媒体""").format(p0=max_files)
             ) + common
         if mode == "DOCUMENT":
             return (
@@ -394,7 +391,7 @@ class MessageFormatter:
 请直接上传（以附件发送图片、压缩包、PDF 等文件）
 • 最多 {p0} 个
 • 每收到一条会显示当前数量
-• 上传完成发送 /done_media 打开预览，或 /cancel 取消""").format(p0=max_files)
+• 也可转发文件""").format(p0=max_files)
             ) + common
         return (
             tr("""📮 <b>开始投稿</b>
@@ -402,7 +399,7 @@ class MessageFormatter:
 • 相册图片、视频、GIF、音频 → 媒体
 • 以附件发送的图片、压缩包、PDF → 文件
 • 合计最多 {p0} 个，媒体/文件可混合
-• 上传完成发送 /done_media 打开预览，或 /cancel 取消""").format(p0=max_files)
+• 也可转发媒体或文件""").format(p0=max_files)
         ) + common
 
     @staticmethod
@@ -411,7 +408,7 @@ class MessageFormatter:
         label = tr('文件') if kind == "document" else tr('媒体')
         return (
             tr("""✅ 已接收{p0}，当前 {p1}/{p2} 个。
-💡 可继续上传，或发送 /done_media 打开预览、/cancel 取消。""").format(p0=label, p1=total, p2=max_files)
+可继续添加附件，或点「打开预览」检查标签并提交。""").format(p0=label, p1=total, p2=max_files)
         )
 
     @staticmethod
@@ -422,7 +419,7 @@ class MessageFormatter:
 • 🖼️ 图片 / 📹 视频 / GIF / 音频：直接发送
 • 📦 压缩包 / PDF 等：以附件发送
 
-🏷️ 标签、标题、简介和链接请在 /done_media 打开预览后填写。""")
+🏷️ 上传后点「打开预览」编辑标签、标题、简介和链接。""")
         )
 
     @staticmethod
@@ -454,12 +451,12 @@ class MessageFormatter:
         return (
             tr("""⚠️ 单条投稿最多 {p0} 个文件。
 
-请发送 /done_media 进入预览，或 /cancel 后重新投稿。""").format(p0=max_files)
+点「打开预览」检查当前草稿。""").format(p0=max_files)
         )
 
     @staticmethod
     def session_expired() -> str:
-        return tr('❌ 投稿会话已过期，请发送 /submit 重新开始。')
+        return tr('❌ 投稿会话已过期，请重新发送或转发附件。')
 
     @staticmethod
     def upload_requires_content(kind: str) -> str:
@@ -483,8 +480,7 @@ class MessageFormatter:
 • 🖼️ 图片 / 📹 视频 / GIF / 音频：直接发送
 • 📦 压缩包 / PDF 等：以附件发送
 
-🏷️ 标签、标题、简介和链接请在 /done_media 打开预览后填写；
-完成上传后发送 /done_media 打开预览，或 /cancel 取消。""")
+🏷️ 标签、标题、简介和链接可在「打开预览」后编辑。""")
         )
 
     @staticmethod

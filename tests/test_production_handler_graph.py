@@ -1,9 +1,13 @@
 """Submission-owned updates must stop at the production handler graph."""
 
-from unittest.mock import MagicMock
+from datetime import datetime, timezone
+from unittest.mock import AsyncMock, MagicMock
 
 import pytest
-from telegram import CallbackQuery, Chat, Message, MessageEntity, PhotoSize, Update, User
+from telegram import (
+    CallbackQuery, Chat, Document, Message, MessageEntity, MessageOriginHiddenUser,
+    PhotoSize, Update, User,
+)
 from telegram.ext import Application, ConversationHandler
 
 from main import setup_application
@@ -15,6 +19,7 @@ class _RecordingBot:
         self.id = 777
         self.username = self.name = "testbot"
         self.outbox = []
+        self.keyboards = []
         self._mid = 100
 
     async def initialize(self):
@@ -31,27 +36,38 @@ class _RecordingBot:
 
     async def send_message(self, chat_id, text, **kwargs):
         self.outbox.append(text)
+        self.keyboards.append(kwargs.get("reply_markup"))
         return self._message()
 
     async def edit_message_text(self, text, **kwargs):
         self.outbox.append(text)
+        self.keyboards.append(kwargs.get("reply_markup"))
         return self._message()
+
+    async def send_photo(self, **kwargs):
+        return self._message()
+
+    async def send_document(self, **kwargs):
+        return self._message()
+
+    async def send_media_group(self, *, media, **kwargs):
+        return [self._message() for _ in media]
 
     async def answer_callback_query(self, **kwargs):
         return True
 
 
-def _message_update(text=None, *, photo=False, update_id=1):
+def _message_update(text=None, *, photo=False, update_id=1, chat_type="private", **fields):
     user = User(id=42, is_bot=False, first_name="T", username="tester")
-    chat = Chat(id=42, type="private")
-    kwargs = dict(message_id=update_id, date=0, chat=chat, from_user=user, text=text)
+    chat = Chat(id=42 if chat_type == "private" else -42, type=chat_type)
+    kwargs = dict(message_id=update_id, date=0, chat=chat, from_user=user, text=text, **fields)
     if text and text.startswith("/"):
         kwargs["entities"] = (
             MessageEntity(type="bot_command", offset=0, length=len(text.split()[0])),
         )
     if photo:
         kwargs["photo"] = (
-            PhotoSize(file_id="ph1", file_unique_id="u1", width=10, height=10),
+            PhotoSize(file_id=f"ph{update_id}", file_unique_id=f"u{update_id}", width=10, height=10),
         )
     return Update(update_id=update_id, message=Message(**kwargs))
 
@@ -101,6 +117,90 @@ async def _process(app, bot, update):
 
 def _submission_conversation(app):
     return next(handler for handler in app.handlers[2] if isinstance(handler, ConversationHandler))
+
+
+@pytest.mark.asyncio
+async def test_forwarded_album_starts_draft_and_imports_caption_and_tags(production_app, monkeypatch):
+    from handlers import review
+    from telepost.domain.submission import SubmissionDisposition
+    from utils.submission import get_session
+
+    monkeypatch.setattr("handlers.publish.chat_disposition", lambda: SubmissionDisposition.REVIEW_REQUIRED)
+    enqueue = AsyncMock(return_value={"review_id": 1})
+    monkeypatch.setattr(review, "queue_review_from_file_ids", enqueue)
+    app, bot = production_app
+    forwarded = MessageOriginHiddenUser(datetime.now(timezone.utc), "Example")
+    caption = "🎨 示例 #海岸 #Sketch"
+    await _process(app, bot, _message_update(
+        photo=True, media_group_id="album", forward_origin=forwarded, update_id=20,
+        caption=caption,
+        caption_entities=[MessageEntity("hashtag", 6, 3), MessageEntity("hashtag", 10, 7)],
+    ))
+    await _process(app, bot, _message_update(
+        photo=True, media_group_id="album", forward_origin=forwarded, update_id=21,
+    ))
+    await _process(app, bot, _message_update(
+        update_id=22, forward_origin=forwarded, caption="#sketch #纸张",
+        caption_entities=[MessageEntity("hashtag", 0, 7), MessageEntity("hashtag", 8, 3)],
+        document=Document("d1", "du1", file_name="example.pdf", mime_type="application/pdf"),
+    ))
+    assert len(bot.outbox) == 3
+    assert bot.keyboards[-1].inline_keyboard[0][0].callback_data == "submission_preview"
+    draft = await get_session(42)
+    assert draft["image_id"] == '["photo:ph20", "photo:ph21"]'
+    assert draft["document_id"] == '["document:d1:example.pdf"]'
+    assert draft["note"] == caption
+    assert draft["tags"] == "#海岸 #sketch #纸张"
+    assert draft["title"] == draft["link"] == ""
+
+    await _process(app, bot, _callback_update("submission_preview"))
+    assert _submission_conversation(app)._conversations[(42, 42)] == STATE["PREVIEW"]
+    assert bot.keyboards[-1].inline_keyboard[0][0].callback_data == "publish"
+    assert not any("未知操作" in text for text in bot.outbox)
+    enqueue.assert_not_awaited()
+
+    await _process(app, bot, _callback_update("publish", update_id=25))
+    enqueue.assert_awaited_once()
+    submitted = enqueue.await_args.kwargs
+    assert submitted["tags"] == "#海岸 #sketch #纸张"
+    assert submitted["note"] == caption
+    assert submitted["title"] == submitted["link"] == ""
+    assert await get_session(42) is None
+
+
+@pytest.mark.asyncio
+async def test_direct_photo_requires_tags_and_replayed_update_cannot_restart_draft(production_app):
+    from utils.submission import get_session
+
+    app, bot = production_app
+    await _process(app, bot, _message_update(photo=True, update_id=20))
+    await _process(app, bot, _message_update(photo=True, update_id=20))
+    assert (await get_session(42))["image_id"] == '["photo:ph20"]'
+    await _process(app, bot, _callback_update("submission_preview"))
+    assert bot.keyboards[-1].inline_keyboard[0][0].callback_data == "edit_tag"
+    await _process(app, bot, _callback_update("edit_tag"))
+    await _process(app, bot, _message_update("#海岸", update_id=23))
+    assert bot.keyboards[-1].inline_keyboard[0][0].callback_data == "publish"
+    await _process(app, bot, _callback_update("cancel"))
+    await _process(app, bot, _message_update(photo=True, update_id=20))
+    assert await get_session(42) is None
+
+
+@pytest.mark.asyncio
+async def test_forwarded_text_group_media_and_blocked_file_do_not_start_submission(production_app):
+    from utils.submission import get_session
+
+    app, bot = production_app
+    forwarded = MessageOriginHiddenUser(datetime.now(timezone.utc), "Example")
+    await _process(app, bot, _message_update("示例文字", forward_origin=forwarded, update_id=20))
+    await _process(app, bot, _message_update(photo=True, chat_type="group", update_id=21))
+    await _process(app, bot, _message_update(
+        update_id=22, caption="#示例",
+        document=Document("d2", "du2", file_name="example.exe", mime_type="image/gif"),
+    ))
+    assert await get_session(42) is None
+    assert not _submission_conversation(app)._conversations
+    assert any("已被自动拦截" in text for text in bot.outbox)
 
 
 @pytest.mark.asyncio

@@ -85,11 +85,10 @@ See the [Installation guide](https://github.com/redtidev1918/TelePost/blob/main/
    double-click the Windows standalone program, or run `./telepost-linux-x64` /
    `./telepost-macos-arm64` on Linux / macOS; `telepost` for pip. Docker users configure
    environment variables as described in the installation guide; no wizard or `config.ini` is required.
-4. **Make a first submission**: Send `/start` to the bot, tap **📝 New submission** or send
-   `/submit`, then upload photos, videos, GIFs, audio or files and send `/done_media` when done to
-   reach the preview; for a text-only submission, `/skip_media` skips the upload. Fill in tags and
-   text, adjust what you need, and tap **✅ Publish** (the button reads **✅ Submit for review**
-   when chat review is on). Send `/cancel` at any point to cancel.
+4. **Make a first submission**: Send or forward photos, videos, GIFs, audio or files in a private
+   chat with the bot, then tap **Open preview**. The attachment caption can fill the note, and its
+   hashtags are imported automatically. Check that you have at least one attachment and one tag,
+   then tap **✅ Publish** (or **✅ Submit for review** when chat review is on).
 
 All commands: [Command reference](https://github.com/redtidev1918/TelePost/blob/main/docs/en/COMMANDS.md).
 

@@ -22,7 +22,7 @@ from models.state import STATE
 from utils.helper_functions import process_tags, parse_json_list
 from telepost.application.publication import channel_caption
 from telepost.domain.packing import MEDIA_GROUP_CAPACITY
-from utils.submission import get_session, update_fields, append_entry, classify_message, entry_kind
+from utils.submission import SUBMISSION_NOTE_LIMIT, get_session, update_fields
 
 logger = logging.getLogger(__name__)
 
@@ -131,7 +131,10 @@ async def _send_preview_media(update: Update, context: CallbackContext,
     for i in range(0, len(photos), MEDIA_GROUP_CAPACITY):
         batch = photos[i:i + MEDIA_GROUP_CAPACITY]
         try:
-            await bot.send_media_group(chat_id=chat_id, media=[InputMediaPhoto(media=fid) for fid in batch])
+            if len(batch) == 1:
+                await bot.send_photo(chat_id=chat_id, photo=batch[0])
+            else:
+                await bot.send_media_group(chat_id=chat_id, media=[InputMediaPhoto(media=fid) for fid in batch])
         except Exception as exc:
             logger.warning("预览相册发送失败（忽略）: %s", exc)
 
@@ -149,20 +152,25 @@ async def _send_preview_media(update: Update, context: CallbackContext,
             logger.warning("预览媒体发送失败（忽略） kind=%s: %s", kind, exc)
 
 
-async def show_submission_preview(update: Update, context: CallbackContext) -> int:
+async def show_submission_preview(update: Update, context: CallbackContext, *,
+                                  include_media: bool = False) -> int:
     """展示/刷新预览；回调编辑原消息，文本来源发送新消息。"""
     user_id = update.effective_user.id
     row = await get_session(user_id)
     if row is None:
         try:
             target = update.callback_query if update.callback_query else update.effective_message
-            await target.reply_text(tr('❌ 会话已过期，请重新发送 /submit'))
+            await target.reply_text(MessageFormatter.session_expired())
         except Exception:
             pass
         return ConversationHandler.END
 
     text = _build_preview_text(row)
     keyboard = _build_preview_keyboard(row)
+    if include_media or not update.callback_query:
+        await _send_preview_media(
+            update, context, parse_json_list(row["image_id"]), parse_json_list(row["document_id"]),
+        )
     if update.callback_query:
         try:
             await update.callback_query.edit_message_text(
@@ -172,10 +180,6 @@ async def show_submission_preview(update: Update, context: CallbackContext) -> i
         except Exception as e:
             logger.debug(f"刷新预览失败（内容未变化时属正常）: {e}")
     else:
-        from utils.helper_functions import parse_json_list as _pl
-        media_list = _pl(row["image_id"])
-        doc_list = _pl(row["document_id"])
-        await _send_preview_media(update, context, media_list, doc_list)
         await update.effective_message.reply_text(
             text, reply_markup=keyboard, parse_mode="HTML",
             link_preview_options=NO_LINK_PREVIEW,
@@ -214,21 +218,10 @@ async def handle_edit_input(update: Update, context: CallbackContext) -> int:
     message = update.message
 
     if field == "edit_media":
-        entry = classify_message(message)
-        if entry is None or entry_kind(entry) == "document":
-            await message.reply_text(tr('⚠️ 请发送支持的媒体（图片/视频/GIF/音频），或发送 /cancel 取消。'), parse_mode="HTML")
-            return STATE["EDIT"]
-        count = await append_entry(user_id, entry)
-        from telepost.domain.submission import (
-            SubmissionDisposition,
-            chat_disposition as _cd,
-        )
-        action = tr('提交审核') if _cd() == SubmissionDisposition.REVIEW_REQUIRED else tr('确认发布')
-        await message.reply_text(
-            tr('✅ 已添加，当前共 {p0} 个媒体。可继续发送，或发送 /done_media 返回预览并{p1}。').format(p0=count, p1=action),
-            parse_mode="HTML",
-        )
-        return await show_submission_preview(update, context)
+        from handlers.upload import handle_upload, prompt_upload
+        if message.text:
+            return await prompt_upload(update, context)
+        return await handle_upload(update, context)
 
     text = (message.text or "").strip()
     if field == "edit_tag":
@@ -242,7 +235,7 @@ async def handle_edit_input(update: Update, context: CallbackContext) -> int:
         await update_fields(user_id, title=("" if text.lower() in ("无", "none") else text[:100]))
         await message.reply_text(tr('✅ 标题已更新'))
     elif field == "edit_note":
-        await update_fields(user_id, note=("" if text.lower() in ("无", "none") else text[:600]))
+        await update_fields(user_id, note=("" if text.lower() in ("无", "none") else text[:SUBMISSION_NOTE_LIMIT]))
         await message.reply_text(tr('✅ 简介已更新'))
     elif field == "edit_link":
         if text.lower() in ("无", "none"):

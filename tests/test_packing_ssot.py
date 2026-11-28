@@ -88,6 +88,9 @@ async def test_preview_batching_uses_the_same_ssot_capacity(monkeypatch):
     sent = []
 
     class _Bot:
+        async def send_photo(self, **kwargs):
+            sent.append(1)
+
         async def send_media_group(self, chat_id=None, media=None):
             sent.append(len(media))
 
@@ -111,6 +114,9 @@ async def test_preview_batching_default_capacity_matches_the_planner():
     sent = []
 
     class _Bot:
+        async def send_photo(self, **kwargs):
+            sent.append(1)
+
         async def send_media_group(self, chat_id=None, media=None):
             sent.append(len(media))
 

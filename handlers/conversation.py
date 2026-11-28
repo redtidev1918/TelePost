@@ -15,7 +15,7 @@ from telegram.ext import (
 
 from models.state import STATE
 from handlers.mode_selection import submit
-from handlers.upload import handle_upload, done_upload, skip_upload, prompt_upload
+from handlers.upload import handle_private_upload, handle_upload, done_upload, skip_upload, prompt_upload
 from handlers.preview_handlers import (
     handle_edit_field_callback,
     handle_edit_input,
@@ -24,6 +24,12 @@ from handlers.preview_handlers import (
 )
 from handlers.publish import publish_submission
 from handlers.command_handlers import cancel
+
+_SUBMISSION_MEDIA = filters.UpdateType.MESSAGE & (
+    filters.PHOTO | filters.VIDEO | filters.ANIMATION | filters.AUDIO
+    | filters.Document.ALL
+)
+PRIVATE_SUBMISSION_MEDIA = filters.ChatType.PRIVATE & _SUBMISSION_MEDIA
 
 
 def _exclusive(callback):
@@ -35,18 +41,18 @@ def _exclusive(callback):
 
 
 def build_submission_conversation(*, persistent: bool = False) -> ConversationHandler:
-    """构建投稿 ConversationHandler：唯一入口 /submit 与「开始投稿」按钮。
+    """构建私聊附件、/submit 与「开始投稿」共用的投稿会话。
 
     persistent=True 需要宿主 Application 已挂载 persistence（PTB 硬性要求）；
     生产 main.py 总是先挂 PicklePersistence 再 setup_application，由后者按
     ``application.persistence`` 决定传值。
     """
-    media_filters = (
-        filters.PHOTO | filters.VIDEO | filters.ANIMATION | filters.AUDIO
-        | filters.Document.ALL
+    private_upload = MessageHandler(
+        PRIVATE_SUBMISSION_MEDIA, _exclusive(handle_private_upload),
     )
     return ConversationHandler(
         entry_points=[
+            private_upload,
             CommandHandler("submit", _exclusive(submit)),
             # 底部菜单按钮"📝 开始投稿"（ReplyKeyboard 文本）必须作为 entry 进入
             # 状态机，否则只建 DB 会话、不建立内存状态，随后媒体会掉出状态机。
@@ -59,10 +65,13 @@ def build_submission_conversation(*, persistent: bool = False) -> ConversationHa
             STATE["UPLOAD"]: [
                 CommandHandler("done_media", _exclusive(done_upload)),
                 CommandHandler("skip_media", _exclusive(skip_upload)),
-                MessageHandler(media_filters, _exclusive(handle_upload)),
+                CallbackQueryHandler(_exclusive(done_upload), pattern="^submission_preview$"),
+                private_upload,
+                MessageHandler(_SUBMISSION_MEDIA, _exclusive(handle_upload)),
                 MessageHandler(filters.TEXT & ~filters.COMMAND, _exclusive(prompt_upload)),
             ],
             STATE["PREVIEW"]: [
+                private_upload,
                 CallbackQueryHandler(_exclusive(publish_submission), pattern="^publish$"),
                 CallbackQueryHandler(_exclusive(cancel), pattern="^cancel$"),
                 CallbackQueryHandler(_exclusive(handle_toggle_anon), pattern="^toggle_anon$"),
@@ -70,8 +79,9 @@ def build_submission_conversation(*, persistent: bool = False) -> ConversationHa
                 CallbackQueryHandler(_exclusive(handle_edit_field_callback), pattern="^edit_(tag|title|note|link|media)$"),
             ],
             STATE["EDIT"]: [
+                private_upload,
                 MessageHandler(filters.TEXT & ~filters.COMMAND, _exclusive(handle_edit_input)),
-                MessageHandler(media_filters, _exclusive(handle_edit_input)),
+                MessageHandler(_SUBMISSION_MEDIA, _exclusive(handle_edit_input)),
             ],
         },
         fallbacks=[CommandHandler("cancel", _exclusive(cancel))],

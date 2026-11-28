@@ -91,7 +91,7 @@ BottomNav，二级及以下只用 Telegram BackButton，页面内不再重复放
 - **Mini App 用户空间**：附件与文字先在本端构建附件预览（Uppy 本地媒体预览）。caption
   由服务端真实频道 formatter 生成并原样渲染，预览页提供「返回修改」与「提交审核」两个
   出口——用户确认前可任意增删/改动附件与文案，不产生任何侧写（不上传、不发 Telegram 消息）。
-- **私聊预览**：`/done_media` 首次进入时把已选素材以真实 Telegram 媒体发送一次，随后用
+- **私聊预览**：首次点击「打开预览」或发送 `/done_media` 时，把已选素材以真实 Telegram 媒体发送一次，再用
   **同一个频道 caption formatter** 发送文字控制消息（直发按钮「确认发布」、需审核按钮
   「提交审核」）；再次刷新不重复发送媒体。
 - 两个入口是两个独立 Attachment Preview 实现，caption 使用同一真相源；业务/审核走同一条

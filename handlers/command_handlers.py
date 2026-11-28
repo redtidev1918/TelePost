@@ -48,11 +48,9 @@ async def cancel(update: Update, context: CallbackContext) -> int:
     message_text = (
         tr("""🗑️ 投稿已取消，所有临时进度已清除。
 
-想继续？发送 /submit 重新开始。""")
+直接发送或转发附件可重新开始。""")
         if session_exists
-        else tr("""ℹ️ 当前没有进行中的投稿。
-
-想投稿？发送 /submit 即可开始。""")
+        else tr('ℹ️ 当前没有进行中的投稿。直接发送或转发附件即可开始。')
     )
     try:
         await update.message.reply_text(message_text, parse_mode="HTML", reply_markup=Keyboards.main_menu())
@@ -429,7 +427,7 @@ async def catch_all(update: Update, context: CallbackContext):
             # 会话外 /cancel：干净告知当前无投稿（会话内的取消由 fallback 处理）
             logger.info(f"会话外收到 /cancel，回复无进行中投稿: {update.effective_user.id}")
             try:
-                await update.message.reply_text(tr('ℹ️ 当前没有进行中的投稿。要开始新投稿请发送 /submit'))
+                await update.message.reply_text(tr('ℹ️ 当前没有进行中的投稿。直接发送或转发附件即可开始。'))
             except Exception as e:
                 logger.debug(f"发送提示失败: {e}")
             return
@@ -441,7 +439,7 @@ async def catch_all(update: Update, context: CallbackContext):
             return
         reply = (
             tr("""🤔 这条消息我没看懂。
-• 投稿请发送 /submit（按提示一步步来）
+• 投稿请直接发送或转发图片、文件
 • 全部命令请发送 /help""")
         )
         logger.info(f"发送兜底引导给 {update.effective_user.id}: {text[:30]}")
