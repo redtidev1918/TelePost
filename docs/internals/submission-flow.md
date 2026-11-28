@@ -5,10 +5,10 @@
 `handlers/conversation.py` 注册唯一的 `ConversationHandler`：
 
 ```text
-/submit 或“开始投稿”
+私聊发送或转发附件；也可用 /submit 或“开始投稿”
         │
         ▼
-UPLOAD ── /done_media 或 /skip_media ──▶ PREVIEW
+UPLOAD ──「打开预览」或 /done_media ───▶ PREVIEW
   ▲                                      │   │
   └──────────── 补充媒体 ────────────────┘   ├─ 确认 → 发布/审核
                                              └─ 编辑 → EDIT → PREVIEW
@@ -20,6 +20,8 @@ UPLOAD ── /done_media 或 /skip_media ──▶ PREVIEW
 ## 持久化边界
 
 - 投稿字段的真相是 SQLite `submissions` 行；读写集中在 `utils/submission.py`。
+- 自动入口在同一个事务内建草稿、追加首个附件、写入简介和标签；以 Telegram
+  Update ID 去重。相册各成员和继续发送的附件追加到同一草稿。
 - ConversationHandler 状态由 `PicklePersistence` 保存到数据库同目录的
   `persistence.pickle`，正常重启和发版后可以恢复会话。
 - `SESSION_TIMEOUT` 到期后会清理过期会话；恢复能力不等于永久保留。
@@ -86,12 +88,9 @@ pending ──点「发布」──▶ publishing ──成功──▶ publishe
 以下文案/交互约定有测试锚定（`tests/test_upload.py`、
 `tests/test_preview_pagination.py`），改动时同步更新：
 
-- `/submit`（或「📝 开始投稿」）发出的上传提示必须给出**分步指引**：
-  先上传内容 → `/done_media` 打开预览 → 预览页填写标签/标题/简介/链接并确认。
-- 收到媒体/文件后必须回显**进度**（`当前 N/上限 个`）并提示下一步
-  （继续上传 / `/done_media` 打开预览 / `/cancel` 取消），不能只报一个总数。
-- 上传阶段收到非媒体文字时，提示应说明「标签、标题、简介和链接在预览页填写」，
-  避免用户误以为需要现在用文字补充。
+- 私聊收到支持的媒体或文件时，自动建草稿。回执显示当前附件数量和「打开预览」按钮。
+- 附件说明在简介为空时自动填入。Telegram 标记的 `#标签` 与现有标签合并并去重。
+  标题、简介和链接可在预览中修改或留空。提交至少需要一个附件和一个标签。
 - 预览文字与真实频道 caption 同源（`channel_caption()`）；文档文件名不再另造列表。
   操作按钮与 `chat_disposition()`（直发 vs 先审核）一致，直发显示「确认发布」，
   需审核显示「提交审核」。
@@ -100,7 +99,7 @@ pending ──点「发布」──▶ publishing ──成功──▶ publishe
 
 ## 聊天 vs Mini App 预览的边界
 
-- **聊天（私聊）预览是本机器人的真实渠道预览**：首次进入预览（`/done_media`）时，
+- **聊天（私聊）预览是本机器人的真实渠道预览**：首次点「打开预览」或发 `/done_media` 时，
   机器人会把已传的媒体/文件**以真实 Telegram 媒体**再次发进私聊（照片合并成相册、
   video/animation/audio/document 单独发送），随后附一条文字+按钮的控制消息。
   每次投稿只发一次（`preview_media_sent` 标记），后续编辑刷新只改文字控制消息，

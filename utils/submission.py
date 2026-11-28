@@ -9,7 +9,9 @@ import json
 from typing import Optional
 
 from database.db_manager import get_db
-from utils.helper_functions import parse_json_list
+from utils.helper_functions import parse_json_list, process_tags
+
+SUBMISSION_NOTE_LIMIT = 600
 
 
 # ---- 归类（唯一实现）----
@@ -78,23 +80,23 @@ async def create_session(user_id: int, username: str, mode: str = "mixed") -> No
         )
 
 
-async def append_entry(user_id: int, entry: str,
-                       update_id: Optional[int] = None) -> int:
+async def append_entry(user_id: int, entry: str, update_id: Optional[int] = None,
+                       *, start_session: Optional[tuple[str, str]] = None,
+                       caption: str = "", caption_tags: tuple[str, ...] = ()) -> int:
     """按条目类型追加（document -> document_id，否则 image_id），返回该列长度。
 
     带 update_id 时按（user_id, update_id）跨代去重：同一 Update 的重放
     （崩溃恢复）不重复追加；日志与追加同事务提交，中途崩溃两边一起回滚。
     用户主动重发相同图片是新的 update_id，照常追加。
+    start_session 提供 (username, mode)，允许在同一事务创建会话并追加首个文件。
+    说明文字只在简介为空时写入，避免后续附件覆盖已有简介。
+    说明里的标签与已有标签合并，统一按聊天投稿规则规范化。
     """
     column = "document_id" if entry_kind(entry) == "document" else "image_id"
     now = datetime.now().timestamp()
     async with get_db() as conn:
         c = await conn.cursor()
         if update_id is not None:
-            await c.execute(
-                "SELECT epoch FROM submissions WHERE user_id=?", (user_id,))
-            row = await c.fetchone()
-            epoch = (row["epoch"] or 0) if row else 0
             await c.execute(
                 "SELECT 1 FROM submission_media_log "
                 "WHERE user_id=? AND update_id=?", (user_id, update_id))
@@ -106,19 +108,36 @@ async def append_entry(user_id: int, entry: str,
                 if not existing:
                     return 0
                 return len(parse_json_list(existing[column]))
+        if start_session is not None:
+            username, mode = start_session
             await c.execute(
-                "INSERT INTO submission_media_log "
-                "(user_id, update_id, epoch, entry, applied_at) VALUES (?,?,?,?,?)",
-                (user_id, update_id, epoch, entry, now))
-        await c.execute(f"SELECT {column} FROM submissions WHERE user_id=?", (user_id,))
+                "INSERT INTO submissions "
+                "(user_id, timestamp, mode, image_id, document_id, tags, link, title, note, spoiler, anonymous, username, epoch) "
+                "VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(user_id) DO NOTHING",
+                (user_id, now, mode, "[]", "[]", "", "", "", "", "false", "false", username, 1),
+            )
+        await c.execute(f"SELECT {column}, epoch, tags FROM submissions WHERE user_id=?", (user_id,))
         row = await c.fetchone()
         if not row:
             return 0
+        if update_id is not None:
+            await c.execute(
+                "INSERT INTO submission_media_log "
+                "(user_id, update_id, epoch, entry, applied_at) VALUES (?,?,?,?,?)",
+                (user_id, update_id, row["epoch"] or 0, entry, now))
         items = parse_json_list(row[column])
         items.append(entry)
+        tags = row["tags"]
+        if caption_tags:
+            valid, merged_tags = process_tags(" ".join((tags or "", *caption_tags)))
+            if valid:
+                tags = merged_tags
+        note = caption.strip()[:SUBMISSION_NOTE_LIMIT]
         await c.execute(
-            f"UPDATE submissions SET {column}=?, timestamp=? WHERE user_id=?",
-            (json.dumps(items), now, user_id),
+            f"UPDATE submissions SET {column}=?, timestamp=?, tags=?, "
+            "note=CASE WHEN COALESCE(note, '')='' AND ?<>'' THEN ? ELSE note END "
+            "WHERE user_id=?",
+            (json.dumps(items), now, tags, note, note, user_id),
         )
     return len(items)
 

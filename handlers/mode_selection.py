@@ -26,16 +26,11 @@ from utils.submission import create_session
 logger = logging.getLogger(__name__)
 
 
-async def submit(update: Update, context: CallbackContext) -> int:
-    """开始新投稿：建会话 → 进入上传阶段。"""
-    logger.info(f"收到 /submit，user_id: {update.effective_user.id}")
+async def can_start_submission(update: Update, context: CallbackContext) -> bool:
     user_id = update.effective_user.id
-    user = update.effective_user
-    username = user.username or user.first_name or f"user{user.id}"
-
     if is_blacklisted(user_id):
         await update.message.reply_text(tr('⚠️ 您已被列入黑名单，无法投稿。'))
-        return ConversationHandler.END
+        return False
 
     # 投稿频率限制（内存滑动窗口，重启清零）
     if SUBMIT_LIMIT_PER_HOUR > 0:
@@ -47,11 +42,20 @@ async def submit(update: Update, context: CallbackContext) -> int:
             await update.message.reply_text(
                 tr('⚠️ 投稿过于频繁（每小时最多 {p0} 次），请稍后再试。').format(p0=SUBMIT_LIMIT_PER_HOUR)
             )
-            return ConversationHandler.END
+            return False
         history.append(now)
+    return True
 
+
+async def submit(update: Update, context: CallbackContext) -> int:
+    """开始新投稿：建会话 → 进入上传阶段。"""
+    if not await can_start_submission(update, context):
+        return ConversationHandler.END
+
+    user = update.effective_user
+    username = user.username or user.first_name or f"user{user.id}"
     try:
-        await create_session(user_id, username, BOT_MODE.lower())
+        await create_session(user.id, username, BOT_MODE.lower())
     except Exception as e:
         logger.error(f"初始化会话失败: {e}", exc_info=True)
         await update.message.reply_text(tr('❌ 初始化失败，请稍后再试'))
@@ -99,7 +103,7 @@ async def start(update: Update, context: CallbackContext) -> int:
         tr("""👋 <b>你好，{p0}！</b>
 
 我是投稿机器人，帮你把图文内容发布到频道。
-想投稿？发送 /submit 就开始。
+直接发送或转发图片、文件即可开始投稿。
 
 📚 <b>常用功能</b>
 /submit 开始投稿

@@ -34,7 +34,7 @@ def test_english_prompts_preserve_user_content_and_callbacks(monkeypatch):
     monkeypatch.setattr(settings, "BOT_LANGUAGE", "en")
     welcome = MessageFormatter.welcome_message("中文名字")
     assert "Hello, 中文名字" in welcome
-    assert "Send /submit" in welcome
+    assert "Send or forward an image or file" in welcome
     assert "Finish uploading" in MessageFormatter.help_message()
     assert "At most 7 files" in MessageFormatter.submit_hint("MIXED", 7)
     assert "原始内容" in MessageFormatter.submission_preview("原始内容", ["#中文"])

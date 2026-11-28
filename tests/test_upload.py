@@ -127,7 +127,7 @@ async def test_upload_confirmation_shows_progress(mock_telegram_update, mock_tel
     text = mock_telegram_update.message.reply_text.await_args.args[0]
     assert "已接收媒体" in text
     assert "当前 2/100 个" in text
-    assert "/done_media" in text
+    assert "打开预览" in text
 
 
 @pytest.mark.asyncio
@@ -139,4 +139,4 @@ async def test_prompt_upload_explains_preview_fields(mock_telegram_update, mock_
     assert result == STATE["UPLOAD"]
     text = mock_telegram_update.message.reply_text.await_args.args[0]
     assert "标签、标题、简介和链接" in text
-    assert "/done_media" in text
+    assert "打开预览" in text

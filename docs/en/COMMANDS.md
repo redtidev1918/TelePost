@@ -148,14 +148,16 @@ Example: `/schedule add weekly-hot sunday 20:00 10`
 
 ## Submission flow commands
 
+Send or forward attachments in a private chat to start a draft, then tap **Open preview**.
+The attachment caption can fill the note, and its hashtags are imported automatically.
+Each submission requires an attachment and a tag. The title, note and link are optional.
+
 | Command | Stage | Description |
 |---|---|---|
 | `/done_media` | Upload | Finish uploading and open the preview |
-| `/skip_media` | Upload | Open the preview without uploading files |
 
 The preview page lets you edit tags, title, note and link, add media, toggle anonymity and the
-spoiler, then publish or cancel. Tags are required; `MIXED` accepts both media and documents by
-default.
+spoiler, then publish or cancel. `MIXED` accepts both media and documents by default.
 
 ## Notes
 

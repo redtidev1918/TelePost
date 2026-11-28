@@ -77,10 +77,9 @@ TelePost 是开源、自托管的 Telegram 频道投稿与审核 Bot，支持私
    `CHAT_REVIEW_REQUIRED = true`。Windows 独立程序可双击启动；Linux / macOS 运行对应的
    `./telepost-linux-x64` 或 `./telepost-macos-arm64`；pip 用 `telepost`。
    Docker 用户按安装指南配置环境变量，无需运行向导或编辑 `config.ini`。
-4. **发起第一次投稿**：私聊 Bot 发送 `/start`，点击「📝 开始投稿」或发送 `/submit`；
-   上传图片、视频、GIF、音频或文件，完成后发送 `/done_media` 进入预览；纯文字投稿用
-   `/skip_media` 跳过上传。在预览中填写标签和文字内容，确认后点击「✅ 确认发布」
-   （开启聊天审核后为「✅ 提交审核」）。发送 `/cancel` 可取消当前投稿。
+4. **发起第一次投稿**：直接私聊 Bot 发送或转发图片、视频、GIF、音频或文件。可连续发送
+   多个附件，完成后点「打开预览」。附件自带的说明会带进简介，说明里的 `#标签` 会自动加入。
+   至少一个附件和一个标签即可投稿。检查后点「✅ 确认发布」（开启聊天审核后为「✅ 提交审核」）。
 
 全部命令见[命令参考](https://github.com/redtidev1918/TelePost/blob/main/docs/COMMANDS.md)。
 

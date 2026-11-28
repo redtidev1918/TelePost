@@ -184,12 +184,15 @@ async def check_conversation_timeout(update: Update, context: CallbackContext) -
             # 向用户发送超时通知
             try:
                 await update.message.reply_text(
-                    tr('⏱️ 您的投稿会话已超时，未发布的内容已被清理。请发送 /submit 重新开始。')
+                    tr('⏱️ 上一份投稿已超时，未发布的内容已清理。直接发送或转发附件可重新开始。')
                 )
             except Exception as e:
                 logger.error(f"发送超时通知失败: {e}")
 
-            # 必须 raise：return 不会中断后续 group，超时通知后会再跟一条兜底回复
+            from handlers.conversation import PRIVATE_SUBMISSION_MEDIA
+            if PRIVATE_SUBMISSION_MEDIA.check_update(update):
+                return  # 用这条新附件开始下一份投稿。
+            # 普通文字收到超时通知后不再进入后续处理器。
             raise ApplicationHandlerStop()
 
         logger.debug(f"用户 {user_id} 会话活跃 ({time_diff:.2f}秒 < {TIMEOUT_SECONDS}秒)")
@@ -202,44 +205,6 @@ async def check_conversation_timeout(update: Update, context: CallbackContext) -
         # 出错时不阻止消息处理继续，而是让正常流程继续
 
     return
-
-# 会话外媒体兜底：状态机丢失（重启/超时/按钮路径）时用户直接发媒体，给明确提示
-_orphan_media_cache = None
-
-async def orphan_media_guard(update: Update, context: CallbackContext) -> None:
-    if update.channel_post or update.edited_channel_post:
-        return
-    if not update.message or not update.effective_user:
-        return
-    chat_type = getattr(getattr(update.message, "chat", None), "type", None)
-    if chat_type != "private":
-        return
-    user_id = update.effective_user.id
-    try:
-        async with get_db() as conn:
-            c = await conn.cursor()
-            await c.execute("SELECT 1 FROM submissions WHERE user_id=?", (user_id,))
-            if await c.fetchone():
-                return  # 有活跃会话，交给 ConversationHandler
-    except Exception:
-        return
-
-    global _orphan_media_cache
-    if _orphan_media_cache is None:
-        from utils.cache import TTLCache
-        _orphan_media_cache = TTLCache(default_ttl=600, max_size=4096)
-    key = f"orphan-media:{user_id}"
-    if _orphan_media_cache.get(key):
-        return
-    _orphan_media_cache.set(key, "1", ttl=600)
-    try:
-        await update.message.reply_text(
-            tr('⚠️ 当前没有进行中的投稿。请先发送 /submit 开始投稿，再上传媒体或文件。')
-        )
-    except Exception as e:
-        logger.warning("发送会话外媒体提示失败: %s", e)
-    # 必须 raise：否则 group=1000 的 catch_all 会对同一条媒体再回一次「我没看懂」
-    raise ApplicationHandlerStop()
 
 # 添加全局更新记录器
 async def log_all_updates(update: Update, context: CallbackContext) -> None:
@@ -960,15 +925,6 @@ def setup_application(application):
     # 不再捕获任意文本的“取消”，以免误触
     # 搜索模式下的自然语言输入处理（在更低优先级，避免干扰其他文本处理）
     application.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND, handle_search_input), group=999)
-    # 会话外的媒体/文档兜底：状态机因重启/超时/按钮路径丢失时，用户直接发媒体
-    # 不再石沉大海——明确提示先 /submit（有活跃会话时不打扰，交给流程处理）。
-    application.add_handler(
-        MessageHandler(
-            filters.PHOTO | filters.VIDEO | filters.ANIMATION | filters.AUDIO | filters.Document.ALL,
-            orphan_media_guard,
-        ),
-        group=997,
-    )
     # 添加未处理消息的捕获处理器 (最低优先级组)
     application.add_handler(MessageHandler(filters.ALL, catch_all), group=1000)
     
