@@ -98,10 +98,10 @@ def _doc_update():
     return Update(update_id=3, message=msg)
 
 
-def _callback_update(data):
+def _callback_update(data, message_id):
     user = User(id=42, is_bot=False, first_name="T", username="tester")
     chat = Chat(id=42, type="private")
-    msg = Message(message_id=99, date=0, chat=chat, from_user=user, text="预览")
+    msg = Message(message_id=message_id, date=0, chat=chat, from_user=user, text="预览")
     from telegram import CallbackQuery
     cq = CallbackQuery(id="cq1", from_user=user, chat_instance="ci", message=msg, data=data)
     return Update(update_id=4, callback_query=cq)
@@ -166,13 +166,13 @@ async def test_full_submission_conversation(monkeypatch, tmp_path):
     assert any("标题" in t for k, t in bot.outbox if k == "text")
 
     # 5) 编辑标签（回调 → EDIT → 文本 → 回 PREVIEW）
-    await process(_callback_update("edit_tag"))
+    await process(_callback_update("edit_tag", bot._mid))
     await process(_text_update("#新标签, 测试"))
     assert any("标签已更新" in t for k, t in bot.outbox if k == "text")
     assert any("Tags:" in t for k, t in bot.outbox if k == "text")
 
     # 6) 确认发布
-    await process(_callback_update("publish"))
+    await process(_callback_update("publish", bot._mid))
     kinds = [k for k, _ in bot.outbox]
     assert "photo" in kinds and "document" in kinds, f"发布应包含媒体与文档: {kinds}"
 

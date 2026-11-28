@@ -31,6 +31,7 @@ from handlers.preview_handlers import (
 )
 from handlers.publish import publish_submission
 from handlers.command_handlers import cancel
+from handlers.submission_controls import answer_stale_submission, clear_control, is_current_control
 
 _SUBMISSION_MEDIA = filters.UpdateType.MESSAGE & (
     filters.PHOTO | filters.VIDEO | filters.ANIMATION | filters.AUDIO
@@ -45,9 +46,22 @@ SUBMISSION_MENU = filters.UpdateType.MESSAGE & filters.TEXT & ~filters.COMMAND &
 def _exclusive(callback):
     """Commit the next conversation state and stop later handler groups."""
     async def exclusive(update, context):
-        raise ApplicationHandlerStop(await callback(update, context))
+        next_state = await callback(update, context)
+        if next_state == ConversationHandler.END:
+            clear_control(context)
+        raise ApplicationHandlerStop(next_state)
 
     return exclusive
+
+
+def _current_control(callback):
+    async def checked(update, context):
+        if not is_current_control(update, context):
+            await answer_stale_submission(update, context)
+            return None
+        return await callback(update, context)
+
+    return _exclusive(checked)
 
 
 def build_submission_conversation(*, persistent: bool = False) -> ConversationHandler:
@@ -72,7 +86,7 @@ def build_submission_conversation(*, persistent: bool = False) -> ConversationHa
                 menu,
                 CommandHandler("done_media", _exclusive(done_upload)),
                 CommandHandler("skip_media", _exclusive(skip_upload)),
-                CallbackQueryHandler(_exclusive(done_upload), pattern="^submission_(preview|tags)$"),
+                CallbackQueryHandler(_current_control(done_upload), pattern="^submission_(preview|tags)$"),
                 private_upload,
                 MessageHandler(_SUBMISSION_MEDIA, _exclusive(handle_upload)),
                 MessageHandler(filters.TEXT & ~filters.COMMAND, _exclusive(prompt_upload)),
@@ -80,11 +94,11 @@ def build_submission_conversation(*, persistent: bool = False) -> ConversationHa
             STATE["PREVIEW"]: [
                 menu,
                 private_upload,
-                CallbackQueryHandler(_exclusive(publish_submission), pattern="^publish$"),
-                CallbackQueryHandler(_exclusive(cancel), pattern="^cancel$"),
-                CallbackQueryHandler(_exclusive(handle_toggle_anon), pattern="^toggle_anon$"),
-                CallbackQueryHandler(_exclusive(handle_toggle_spoiler), pattern="^toggle_spoiler$"),
-                CallbackQueryHandler(_exclusive(handle_edit_field_callback), pattern="^edit_(tag|title|note|link|media)$"),
+                CallbackQueryHandler(_current_control(publish_submission), pattern="^publish$"),
+                CallbackQueryHandler(_current_control(cancel), pattern="^cancel$"),
+                CallbackQueryHandler(_current_control(handle_toggle_anon), pattern="^toggle_anon$"),
+                CallbackQueryHandler(_current_control(handle_toggle_spoiler), pattern="^toggle_spoiler$"),
+                CallbackQueryHandler(_current_control(handle_edit_field_callback), pattern="^edit_(tag|title|note|link|media)$"),
             ],
             STATE["EDIT"]: [
                 menu,

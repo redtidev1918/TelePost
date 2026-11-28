@@ -5,9 +5,10 @@ from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 from telegram import (
-    CallbackQuery, Chat, Document, Message, MessageEntity, MessageOriginHiddenUser,
+    CallbackQuery, Chat, Document, InlineKeyboardMarkup, Message, MessageEntity, MessageOriginHiddenUser,
     PhotoSize, Update, User,
 )
+from telegram.error import BadRequest, TimedOut
 from telegram.ext import Application, ConversationHandler
 
 from main import setup_application
@@ -20,6 +21,8 @@ class _RecordingBot:
         self.username = self.name = "testbot"
         self.outbox = []
         self.keyboards = []
+        self.answers = []
+        self.control_id = None
         self._mid = 100
 
     async def initialize(self):
@@ -36,12 +39,19 @@ class _RecordingBot:
 
     async def send_message(self, chat_id, text, **kwargs):
         self.outbox.append(text)
-        self.keyboards.append(kwargs.get("reply_markup"))
-        return self._message()
+        keyboard = kwargs.get("reply_markup")
+        self.keyboards.append(keyboard)
+        message = self._message()
+        if isinstance(keyboard, InlineKeyboardMarkup):
+            self.control_id = message.message_id
+        return message
 
     async def edit_message_text(self, text, **kwargs):
         self.outbox.append(text)
-        self.keyboards.append(kwargs.get("reply_markup"))
+        keyboard = kwargs.get("reply_markup")
+        self.keyboards.append(keyboard)
+        if isinstance(keyboard, InlineKeyboardMarkup):
+            self.control_id = kwargs["message_id"]
         return self._message()
 
     async def send_photo(self, **kwargs):
@@ -54,6 +64,7 @@ class _RecordingBot:
         return [self._message() for _ in media]
 
     async def answer_callback_query(self, **kwargs):
+        self.answers.append(kwargs.get("text"))
         return True
 
 
@@ -72,10 +83,10 @@ def _message_update(text=None, *, photo=False, update_id=1, chat_type="private",
     return Update(update_id=update_id, message=Message(**kwargs))
 
 
-def _callback_update(data, update_id=10):
+def _callback_update(bot, data, update_id=10, *, message_id=None):
     user = User(id=42, is_bot=False, first_name="T", username="tester")
     chat = Chat(id=42, type="private")
-    message = Message(message_id=99, date=0, chat=chat, from_user=user, text="preview")
+    message = Message(message_id=message_id or bot.control_id, date=0, chat=chat, from_user=user, text="preview")
     query = CallbackQuery(
         id=f"cq{update_id}", from_user=user, chat_instance="ci", message=message, data=data
     )
@@ -154,13 +165,13 @@ async def test_forwarded_album_starts_draft_and_imports_caption_and_tags(product
     assert draft["tags"] == "#海岸 #sketch #纸张"
     assert draft["title"] == draft["link"] == ""
 
-    await _process(app, bot, _callback_update("submission_preview"))
+    await _process(app, bot, _callback_update(bot, "submission_preview"))
     assert _submission_conversation(app)._conversations[(42, 42)] == STATE["PREVIEW"]
     assert bot.keyboards[-1].inline_keyboard[0][0].callback_data == "publish"
     assert not any("未知操作" in text for text in bot.outbox)
     enqueue.assert_not_awaited()
 
-    await _process(app, bot, _callback_update("publish", update_id=25))
+    await _process(app, bot, _callback_update(bot, "publish", update_id=25))
     enqueue.assert_awaited_once()
     submitted = enqueue.await_args.kwargs
     assert submitted["tags"] == "#海岸 #sketch #纸张"
@@ -178,14 +189,70 @@ async def test_direct_photo_requires_tags_and_replayed_update_cannot_restart_dra
     await _process(app, bot, _message_update(photo=True, update_id=20))
     assert (await get_session(42))["image_id"] == '["photo:ph20"]'
     assert bot.keyboards[-1].inline_keyboard[0][0].callback_data == "submission_tags"
-    await _process(app, bot, _callback_update("submission_tags"))
+    await _process(app, bot, _callback_update(bot, "submission_tags"))
     assert _submission_conversation(app)._conversations[(42, 42)] == STATE["EDIT"]
     assert "填好后会显示投稿预览" in bot.outbox[-1]
     await _process(app, bot, _message_update("#海岸", update_id=23))
     assert bot.keyboards[-1].inline_keyboard[0][0].callback_data == "publish"
-    await _process(app, bot, _callback_update("cancel"))
+    await _process(app, bot, _callback_update(bot, "cancel"))
     await _process(app, bot, _message_update(photo=True, update_id=20))
     assert await get_session(42) is None
+
+
+@pytest.mark.asyncio
+async def test_old_submission_buttons_cannot_act_on_the_current_draft(production_app, monkeypatch):
+    from handlers import review
+    from telepost.domain.submission import SubmissionDisposition
+    from utils.submission import get_session
+
+    monkeypatch.setattr("handlers.publish.chat_disposition", lambda: SubmissionDisposition.REVIEW_REQUIRED)
+    enqueue = AsyncMock(return_value={"review_id": 1})
+    monkeypatch.setattr(review, "queue_review_from_file_ids", enqueue)
+    app, bot = production_app
+    await _process(app, bot, _message_update(photo=True, update_id=30))
+    old_receipt = bot.control_id
+    await _process(app, bot, _message_update(photo=True, update_id=31))
+    await _process(app, bot, _callback_update(bot, "submission_tags", 32, message_id=old_receipt))
+    assert "已过期" in bot.answers[-1]
+    assert _submission_conversation(app)._conversations[(42, 42)] == STATE["UPLOAD"]
+
+    await _process(app, bot, _callback_update(bot, "submission_tags", 33))
+    await _process(app, bot, _callback_update(bot, "submission_tags", 34))
+    assert "已过期" in bot.answers[-1]
+    await _process(app, bot, _message_update("#海岸", update_id=35))
+    old_preview = bot.control_id
+    await _process(app, bot, _message_update("📝 开始投稿", update_id=36))
+    await _process(app, bot, _callback_update(bot, "submission_preview", 37))
+    assert bot.control_id != old_preview
+
+    await _process(app, bot, _callback_update(bot, "publish", 38, message_id=old_preview))
+    await _process(app, bot, _callback_update(bot, "cancel", 39, message_id=old_preview))
+    assert all("已过期" in answer for answer in bot.answers[-2:])
+    assert (await get_session(42))["tags"] == "#海岸"
+    enqueue.assert_not_awaited()
+    await _process(app, bot, _callback_update(bot, "publish", 40))
+    enqueue.assert_awaited_once()
+
+
+@pytest.mark.asyncio
+async def test_submission_recovers_from_receipt_timeout_and_uneditable_preview(production_app, monkeypatch):
+    from utils.submission import get_session, update_fields
+
+    app, bot = production_app
+    with monkeypatch.context() as patch:
+        patch.setattr(bot, "send_message", AsyncMock(side_effect=TimedOut()))
+        await _process(app, bot, _message_update(photo=True, update_id=50))
+    assert (await get_session(42))["image_id"] == '["photo:ph50"]'
+    assert _submission_conversation(app)._conversations[(42, 42)] == STATE["UPLOAD"]
+    await update_fields(42, tags="#海岸")
+    await _process(app, bot, _message_update("📝 开始投稿", update_id=51))
+    receipt = bot.control_id
+    with monkeypatch.context() as patch:
+        patch.setattr(bot, "edit_message_text", AsyncMock(side_effect=BadRequest("Message to edit not found")))
+        await _process(app, bot, _callback_update(bot, "submission_preview", 52))
+    assert bot.control_id != receipt
+    assert bot.keyboards[-1].inline_keyboard[0][0].callback_data == "publish"
+    assert _submission_conversation(app)._conversations[(42, 42)] == STATE["PREVIEW"]
 
 
 @pytest.mark.asyncio
@@ -225,9 +292,9 @@ async def test_start_submission_menu_resumes_existing_draft(production_app, phas
     await _process(app, bot, _message_update(photo=True, update_id=20))
     await update_fields(42, tags="#海岸", note="示例简介")
     if phase != "UPLOAD":
-        await _process(app, bot, _callback_update("submission_preview", update_id=21))
+        await _process(app, bot, _callback_update(bot, "submission_preview", update_id=21))
     if phase == "EDIT":
-        await _process(app, bot, _callback_update("edit_note", update_id=22))
+        await _process(app, bot, _callback_update(bot, "edit_note", update_id=22))
     assert _submission_conversation(app)._conversations[(42, 42)] == STATE[phase]
     bot.outbox.clear()
 
@@ -273,7 +340,7 @@ async def test_english_bot_keyboard_completes_submission_flow(production_app, mo
     await _process(app, bot, _message_update("/done_media", update_id=3))
     assert _submission_conversation(app)._conversations[(42, 42)] == STATE["PREVIEW"]
     bot.outbox.clear()
-    await _process(app, bot, _callback_update("edit_tag"))
+    await _process(app, bot, _callback_update(bot, "edit_tag"))
     assert sum("Send new tags" in text for text in bot.outbox) == 1
     await _process(app, bot, _message_update("#中文标签, test", update_id=11))
     assert any("Tags updated" in text for text in bot.outbox)
@@ -289,7 +356,7 @@ async def test_edit_tag_is_owned_once_by_production_graph(production_app):
     await _process(app, bot, _message_update("/done_media", update_id=3))
     bot.outbox.clear()
 
-    await _process(app, bot, _callback_update("edit_tag"))
+    await _process(app, bot, _callback_update(bot, "edit_tag"))
 
     assert sum("请发送新的标签" in text for text in bot.outbox) == 1
     assert not any("未知操作" in text for text in bot.outbox)

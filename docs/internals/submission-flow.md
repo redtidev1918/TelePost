@@ -18,6 +18,7 @@ UPLOAD ──「预览投稿」或 /done_media ────▶ PREVIEW
 `handlers/preview_handlers.py` 和 `handlers/publish.py`。
 草稿缺少标签时，「填写标签」从 UPLOAD 直接进入 EDIT，保存标签后显示预览。
 在上传、编辑或预览中点底部菜单的「开始投稿」，会恢复原草稿并重新显示继续操作的按钮。
+以最近一次回复或预览的按钮为准。旧按钮提示用户重新打开草稿，不能编辑、取消或提交当前草稿。
 
 ## 持久化边界
 

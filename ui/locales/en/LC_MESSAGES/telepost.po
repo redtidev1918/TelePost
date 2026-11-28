@@ -3475,6 +3475,9 @@ msgstr "Preview submission"
 msgid "填写标签"
 msgstr "Add tags"
 
+msgid "这个按钮已过期。请用最近一条投稿消息上的按钮，或点「开始投稿」继续。"
+msgstr "This button has expired. Use the latest submission message or tap New submission to continue."
+
 msgid "该投稿已处理，无法恢复预览"
 msgstr "This submission has been processed; the preview cannot be restored"
 

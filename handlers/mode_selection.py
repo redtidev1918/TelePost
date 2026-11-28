@@ -20,6 +20,7 @@ from config.settings import (
     MAX_SUBMISSION_FILES,
 )
 from models.state import STATE
+from handlers.submission_controls import clear_control
 from utils.blacklist import is_blacklisted
 from utils.submission import create_session
 
@@ -65,6 +66,7 @@ async def submit(update: Update, context: CallbackContext) -> int:
     # 每次 /submit 是一次新投稿：清除上一个会话的“已发媒体预览”标记，
     # 否则再次投稿时真实媒体预览不会重新发送。
     context.user_data.pop("preview_media_sent", None)
+    clear_control(context)
 
     await update.message.reply_text(_upload_hint(BOT_MODE), parse_mode="HTML", reply_markup=ReplyKeyboardRemove())
     return STATE["UPLOAD"]

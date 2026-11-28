@@ -16,8 +16,10 @@ from telegram import (
     InputMediaPhoto,
     InputMediaVideo,
 )
+from telegram.error import BadRequest, TelegramError
 from telegram.ext import ConversationHandler, CallbackContext
 
+from handlers.submission_controls import clear_control, remember_control
 from models.state import STATE
 from utils.helper_functions import process_tags, parse_json_list
 from telepost.application.publication import channel_caption
@@ -157,12 +159,13 @@ async def show_submission_preview(update: Update, context: CallbackContext, *,
     """展示/刷新预览；回调编辑原消息，文本来源发送新消息。"""
     user_id = update.effective_user.id
     row = await get_session(user_id)
+    message = update.effective_message
+    clear_control(context)
     if row is None:
         try:
-            target = update.callback_query if update.callback_query else update.effective_message
-            await target.reply_text(MessageFormatter.session_expired())
-        except Exception:
-            pass
+            await message.reply_text(MessageFormatter.session_expired())
+        except TelegramError:
+            logger.debug("发送投稿过期提示失败", exc_info=True)
         return ConversationHandler.END
 
     text = _build_preview_text(row)
@@ -171,19 +174,28 @@ async def show_submission_preview(update: Update, context: CallbackContext, *,
         await _send_preview_media(
             update, context, parse_json_list(row["image_id"]), parse_json_list(row["document_id"]),
         )
+    markup = {"reply_markup": keyboard, "parse_mode": "HTML", "link_preview_options": NO_LINK_PREVIEW}
     if update.callback_query:
         try:
-            await update.callback_query.edit_message_text(
-                text, reply_markup=keyboard, parse_mode="HTML",
-                link_preview_options=NO_LINK_PREVIEW,
-            )
-        except Exception as e:
-            logger.debug(f"刷新预览失败（内容未变化时属正常）: {e}")
-    else:
-        await update.effective_message.reply_text(
-            text, reply_markup=keyboard, parse_mode="HTML",
-            link_preview_options=NO_LINK_PREVIEW,
-        )
+            await update.callback_query.edit_message_text(text, **markup)
+        except BadRequest as exc:
+            if "message is not modified" in str(exc).lower():
+                remember_control(context, message.chat_id, message.message_id)
+                return STATE["PREVIEW"]
+            logger.debug("原投稿消息不可编辑，发送新预览", exc_info=True)
+        except TelegramError:
+            logger.warning("无法刷新投稿预览，草稿仍可从菜单打开", exc_info=True)
+            return STATE["UPLOAD"]
+        else:
+            remember_control(context, message.chat_id, message.message_id)
+            return STATE["PREVIEW"]
+
+    try:
+        sent = await message.reply_text(text, **markup)
+    except TelegramError:
+        logger.warning("无法发送投稿预览，草稿仍可从菜单打开", exc_info=True)
+        return STATE["UPLOAD"]
+    remember_control(context, message.chat_id, sent.message_id)
     return STATE["PREVIEW"]
 
 
@@ -201,14 +213,16 @@ async def handle_edit_field_callback(update: Update, context: CallbackContext) -
 
 
 async def begin_field_edit(update: Update, context: CallbackContext, field: str, prompt: str) -> int:
-    context.user_data["edit_field"] = field
+    clear_control(context)
     try:
-        await update.callback_query.edit_message_text(prompt, parse_mode="HTML")
-    except Exception:
         try:
+            await update.callback_query.edit_message_text(prompt, parse_mode="HTML")
+        except BadRequest:
             await update.effective_message.reply_text(prompt, parse_mode="HTML")
-        except Exception:
-            await update.effective_message.reply_text(prompt)
+    except TelegramError:
+        logger.warning("无法发送投稿编辑提示，草稿仍可从菜单打开", exc_info=True)
+        return STATE["UPLOAD"]
+    context.user_data["edit_field"] = field
     return STATE["EDIT"]
 
 

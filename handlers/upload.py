@@ -20,6 +20,7 @@ from config.settings import (
 )
 from models.state import STATE
 from handlers.mode_selection import can_start_submission, submit
+from handlers.submission_controls import clear_control, remember_control
 from ui.i18n import tr
 from ui.messages import MessageFormatter
 from utils.file_validator import create_file_validator
@@ -39,11 +40,16 @@ def _upload_actions(has_tags: bool) -> InlineKeyboardMarkup:
     ]])
 
 
-async def _send_upload_receipt(message, total: int, has_tags: bool) -> None:
-    await message.reply_text(
-        MessageFormatter.upload_received(total, has_tags=has_tags),
-        parse_mode="HTML", reply_markup=_upload_actions(has_tags),
-    )
+async def _send_upload_control(message, context, text: str, has_tags: bool) -> None:
+    clear_control(context)
+    try:
+        sent = await message.reply_text(
+            text, parse_mode="HTML", reply_markup=_upload_actions(has_tags),
+        )
+    except TelegramError:
+        logger.warning("投稿草稿已保存，发送操作按钮失败", exc_info=True)
+    else:
+        remember_control(context, message.chat_id, sent.message_id)
 
 
 async def open_submission_menu(update: Update, context: CallbackContext) -> int:
@@ -56,8 +62,13 @@ async def open_submission_menu(update: Update, context: CallbackContext) -> int:
     context.user_data.pop("edit_field", None)
     total = len(_parse(draft["image_id"])) + len(_parse(draft["document_id"]))
     if total:
-        await _send_upload_receipt(update.message, total, bool((draft["tags"] or "").strip()))
+        has_tags = bool((draft["tags"] or "").strip())
+        await _send_upload_control(
+            update.message, context, MessageFormatter.upload_received(total, has_tags=has_tags),
+            has_tags,
+        )
     else:
+        clear_control(context)
         await update.message.reply_text(
             MessageFormatter.submit_hint(BOT_MODE, MAX_SUBMISSION_FILES), parse_mode="HTML",
             reply_markup=ReplyKeyboardRemove(),
@@ -128,9 +139,8 @@ async def handle_upload(update: Update, context: CallbackContext, *,
         doc_count = len(_parse(session["document_id"]))
         other_count = media_count if kind == "document" else doc_count
         if media_count + doc_count >= MAX_SUBMISSION_FILES:
-            await message.reply_text(
-                MessageFormatter.upload_max_files(MAX_SUBMISSION_FILES),
-                parse_mode="HTML", reply_markup=_upload_actions(has_tags),
+            await _send_upload_control(
+                message, context, MessageFormatter.upload_max_files(MAX_SUBMISSION_FILES), has_tags,
             )
             return STATE["UPLOAD"]
 
@@ -152,7 +162,10 @@ async def handle_upload(update: Update, context: CallbackContext, *,
     if hashtags and not has_tags:
         draft = await get_session(user_id)
         has_tags = bool(draft and (draft["tags"] or "").strip())
-    await _send_upload_receipt(message, count + other_count, has_tags)
+    await _send_upload_control(
+        message, context, MessageFormatter.upload_received(count + other_count, has_tags=has_tags),
+        has_tags,
+    )
     return STATE["UPLOAD"]
 
 

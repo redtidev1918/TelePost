@@ -827,6 +827,10 @@ def setup_application(application):
     application.add_handler(
         CallbackQueryHandler(handle_automation_wizard, pattern=r"^autowiz"), group=3
     )
+    from handlers.submission_controls import SUBMISSION_CALLBACKS, answer_stale_submission
+    application.add_handler(
+        CallbackQueryHandler(answer_stale_submission, pattern=SUBMISSION_CALLBACKS), group=3,
+    )
     application.add_handler(CallbackQueryHandler(handle_unknown_callback), group=3)
     
     # §refetch-lifecycle 作业心跳：重抓是一等持久 Job，30 秒一轮（远小于最小
