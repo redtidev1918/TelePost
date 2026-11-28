@@ -357,14 +357,14 @@ class TestSubmissionFlowCopy:
     """私聊投稿流程文案集中化：test_* 覆盖各阶段与集成测试依赖的子串。"""
 
     @pytest.mark.unit
-    def test_submit_hint_has_flow_and_done_media(self):
+    def test_submit_hint_has_flow_and_preview_button(self):
         from ui.messages import MessageFormatter
         for mode in ("MEDIA", "DOCUMENT", "MIXED"):
             text = MessageFormatter.submit_hint(mode, max_files=100)
             assert "直接上传" in text
             assert "最多 100 个" in text or "合计最多 100 个" in text
-            assert "/done_media" in text
-            assert "<code>/submit</code>" in text or "下一步" in text
+            assert "打开预览" in text
+            assert "下一步" in text
 
     @pytest.mark.unit
     def test_upload_received_keeps_stable_substring(self):
@@ -377,12 +377,12 @@ class TestSubmissionFlowCopy:
         from ui.messages import MessageFormatter
         text = MessageFormatter.prompt_upload_text()
         assert "标签、标题、简介和链接" in text
-        assert "/done_media" in text
+        assert "打开预览" in text
 
     @pytest.mark.unit
     def test_session_expired_gives_recovery(self):
         from ui.messages import MessageFormatter
-        assert "/submit" in MessageFormatter.session_expired()
+        assert "重新发送或转发附件" in MessageFormatter.session_expired()
 
     @pytest.mark.unit
     def test_edit_prompt(self):
@@ -408,5 +408,4 @@ class TestCommandClickability:
         ]
         for text in samples:
             assert "<code>/" not in text, f"命令被包在 <code> 里不可点击: {text[:120]}"
-            assert "/submit" in text or "/help" in text or "/cancel" in text or "/done_media" in text
 
