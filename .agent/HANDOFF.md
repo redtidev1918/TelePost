@@ -1,3 +1,9 @@
+# 2026-11-29 私聊附件投稿
+
+入口和持久化约定见 [聊天投稿状态机](../docs/internals/submission-flow.md)，PR、发行和验收状态见 [STATUS.md](STATUS.md) 的 2.85.0 条目。线上私聊以中性图片、转发相册和文档进入草稿预览，检查自动简介、标签与缺标签提示。
+
+---
+
 # 2026-11-02 小说在线阅读恢复（IN_PROGRESS）
 
 先核对 STATUS.md 与运行版本。实现和操作流程见 docs/OPERATIONS.md「小说在线阅读补偿」。
