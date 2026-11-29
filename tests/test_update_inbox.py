@@ -549,6 +549,7 @@ async def test_submission_conversation_survives_restart(store, tmp_path,
     assert any("请直接上传" in text or "Upload" in text for text in bot.outbox)
     session = await get_session(42)
     assert json.loads(session["image_id"]) == ["photo:ph2"]
+    receipt_id = bot._mid
 
     # --- process 2: same DB + same pickle file, fresh Application.
     application2, bot2 = await _build_app(
@@ -560,14 +561,29 @@ async def test_submission_conversation_survives_restart(store, tmp_path,
         assert conv._conversations[(42, 42)] == STATE["UPLOAD"]
 
         worker2 = UpdateInboxWorker(application2, repo=store)
-        await worker2.receive(3, _payload(3, "/done_media"))
         bot2.outbox.clear()
+        receipt = _payload(receipt_id, "草稿")["message"]
+        await worker2.receive(3, {
+            "update_id": 3,
+            "callback_query": {
+                "id": "submission-restart-tags",
+                "from": receipt["from"],
+                "chat_instance": "submission-restart",
+                "message": receipt,
+                "data": "submission_tags",
+            },
+        })
+        await worker2.drain()
+        assert conv._conversations[(42, 42)] == STATE["EDIT"]
+        assert any("填好后会显示投稿预览" in text for text in bot2.outbox)
+
+        await worker2.receive(4, _payload(4, "#海岸"))
         await worker2.drain()
         # The conversation continued: preview stage reached, media intact.
         assert conv._conversations[(42, 42)] == STATE["PREVIEW"]
-        assert bot2.outbox, "done_media after restart must still produce a preview"
         session = await get_session(42)
         assert json.loads(session["image_id"]) == ["photo:ph2"]
+        assert session["tags"] == "#海岸"
     finally:
         await application2.stop()
         await application2.shutdown()

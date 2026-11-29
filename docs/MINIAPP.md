@@ -48,6 +48,9 @@ Telegram
 - **reviewer**：`首页 | 热门 | 投稿 | 我的 | 审核`。
   「审核」是一个工作区（`/review`），内部用 `待处理 / 历史` 两个 Tab 切换
   （`/review` 与 `/review/history` 是同一页的两个状态），不再是两个一级页面。
+  两个列表的附件数量包含媒体和文档。后台刷新遇到临时错误时，列表和详情会保留
+  上次加载的内容并提供重试，详情中的审核操作会暂停到状态刷新成功。
+  「编辑后发布」可以预览当前表单中的修改，点击「定稿」会先保存当前表单，再定稿该版本。
 - **admin**：同样不超过 5 项；管理面板（`/admin`）是**二级工作区**，从「更多」或审核页头部
   的「更多」进入，永不占用第 6 个 Tab。
 
@@ -91,7 +94,7 @@ BottomNav，二级及以下只用 Telegram BackButton，页面内不再重复放
 - **Mini App 用户空间**：附件与文字先在本端构建附件预览（Uppy 本地媒体预览）。caption
   由服务端真实频道 formatter 生成并原样渲染，预览页提供「返回修改」与「提交审核」两个
   出口——用户确认前可任意增删/改动附件与文案，不产生任何侧写（不上传、不发 Telegram 消息）。
-- **私聊预览**：首次点击「打开预览」或发送 `/done_media` 时，把已选素材以真实 Telegram 媒体发送一次，再用
+- **私聊预览**：首次进入预览时，把已选素材以真实 Telegram 媒体发送一次，再用
   **同一个频道 caption formatter** 发送文字控制消息（直发按钮「确认发布」、需审核按钮
   「提交审核」）；再次刷新不重复发送媒体。
 - 两个入口是两个独立 Attachment Preview 实现，caption 使用同一真相源；业务/审核走同一条
@@ -246,8 +249,9 @@ frame-ancestors 'self' https://*.telegram.org
   禁止重回 imperative Dashboard 挂载或自写文件管理器。
 - 底部导航不覆盖内容：`.page` 是唯一滚动区，预留运行时测量的 Tabbar 高度
   （`--app-tabbar-reserve`）+ SDK safe area；不硬编码设备偏移。
-- `我的投稿` = human-owned logical submission：一个 review chain 一条（refetch
-  代际折叠）、`/me/submissions/{id}` 为用户安全详情；服务/自动化稿永不出现。
-- 软删除历史（`DELETE /me/submissions/{id}`）：仅删除自己的已终态投稿历史，
+- `我的投稿` 同时显示审核记录和「直接发布的投稿」。审核记录按审核链合并重抓代际，
+  `/me/submissions/{id}` 提供本人详情。直发档案有明确的投稿者归属，或可从发布通知
+  中核实归属时，`/me/direct-publications` 返回记录和频道入口。服务稿不出现在个人历史中。
+- 隐藏审核历史（`DELETE /me/submissions/{id}`）：仅隐藏自己的已终态审核记录，
   从列表/详情隐藏，不触碰审核队列、已发布频道消息与审计；
   `preparing / pending / publishing` 不允许删除。

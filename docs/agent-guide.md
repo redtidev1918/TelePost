@@ -285,9 +285,9 @@ rejection notification.
 - **预览两态**：Mini App 用户空间「预览投稿」只做本端预览（可返回修改或提交审核，
   无侧写）；私聊预览是真实 Telegram 渠道预览（首次 `/done_media` 发送一次，刷新不重复）。
   两个入口独立实现、业务管道共用，禁止互相搬运状态。
-- **「我的投稿」**：指人类属主的 logical submission（一个 review chain = 一条）；actor /
-  token 持有者 / transport / submitter 是四个概念；服务自动化没有人类 submitter；
-  refetch 代际折叠为一条投稿；状态映射在服务端完成，内部数据库态不外泄。
+- **「我的投稿」**：审核链按 refetch 代际折叠为一条，直发以确认发布的频道帖为一条。
+  actor / token 持有者 / transport / submitter 是四个概念；服务自动化没有人类 submitter。
+  历史直发的属主须由明确归属或直接发布通知佐证。状态映射在服务端完成。
 
 ## 身份与归属不变量（硬约束，§identity）
 

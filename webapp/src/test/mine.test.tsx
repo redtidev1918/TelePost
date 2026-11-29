@@ -30,11 +30,12 @@ function chainItem(
   };
 }
 
-function renderPage(items: me.LogicalSubmission[]) {
+function renderPage(items: me.LogicalSubmission[], direct: me.OwnDirectPublication[] = []) {
   vi.spyOn(me, 'fetchMySubmissions').mockResolvedValue({
     items,
     next_cursor: null,
   });
+  vi.spyOn(me, 'fetchMyDirectPublications').mockResolvedValue({ items: direct, next_cursor: null });
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={qc}>
@@ -52,6 +53,22 @@ beforeEach(() => {
 });
 
 describe('MySubmissionsPage (logical submissions)', () => {
+  it('shows direct channel publications even when the user has no review history', async () => {
+    renderPage([], [{
+      message_id: 81, title: '测试直发稿', published_at: 100,
+      channel_url: 'https://t.me/example_channel/81',
+    }]);
+    const row = await screen.findByTestId('mine-direct-item');
+    expect(row).toHaveTextContent('测试直发稿');
+    expect(screen.getByTestId('mine-direct-channel-81')).toBeInTheDocument();
+    expect(screen.queryByText('还没有投稿')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('mine-clear-history')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByTestId('filter-active'));
+    expect(screen.queryByTestId('mine-direct-item')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByTestId('filter-done'));
+    expect(screen.getByTestId('mine-direct-item')).toBeInTheDocument();
+  });
+
   it('renders ONE row per chain head, not per generation', async () => {
     renderPage([chainItem('chain-1')]);
     const rows = await screen.findAllByTestId('mine-item');

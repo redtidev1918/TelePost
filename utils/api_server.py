@@ -1447,6 +1447,39 @@ def add_api_routes(web_app, application) -> None:
             return _review_error(exc)
         return _ok({"items": items, "next_cursor": next_cursor})
 
+    async def my_direct_publications(request):
+        """Verified user's posts that were published without a review chain."""
+        principal, auth_error = await _require_user_principal(request)
+        if auth_error:
+            return auth_error
+        try:
+            limit = max(1, min(int(request.query.get("limit", "20")), 100))
+        except (TypeError, ValueError):
+            return _error(400, "invalid_limit", "limit 必须是整数")
+        try:
+            timestamp, message_id = _parse_own_cursor(request.query.get("cursor"))
+        except ReviewError as exc:
+            return _review_error(exc)
+
+        from telepost.storage.sqlite.posts import PublishedPostRepository
+
+        rows = await PublishedPostRepository().list_direct_submissions(
+            principal["telegram_user_id"], limit=limit + 1,
+            timestamp=timestamp, message_id=message_id,
+        )
+        page = rows[:limit]
+        items = [{
+            "message_id": row["message_id"],
+            "title": row["title"] or "",
+            "published_at": row["publish_time"],
+            "channel_url": _channel_url_for(row["message_id"]),
+        } for row in page]
+        next_cursor = None
+        if len(rows) > limit:
+            last = page[-1]
+            next_cursor = f"{last['publish_time']}:{last['message_id']}"
+        return _ok({"items": items, "next_cursor": next_cursor})
+
     async def my_submission_detail(request):
         """GET /api/v1/me/submissions/{review_id} — user-safe own detail.
 
@@ -2753,6 +2786,7 @@ def add_api_routes(web_app, application) -> None:
         "/api/v1/posts/{message_id}/media/{index}", public_post_media
     )
     web_app.router.add_get("/api/v1/me/submissions", my_submissions)
+    web_app.router.add_get("/api/v1/me/direct-publications", my_direct_publications)
     web_app.router.add_get(
         "/api/v1/me/submissions/{review_id}", my_submission_detail
     )

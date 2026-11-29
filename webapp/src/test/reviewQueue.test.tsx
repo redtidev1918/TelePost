@@ -23,6 +23,7 @@ function renderQueue() {
       </AppRoot>
     </QueryClientProvider>,
   );
+  return qc;
 }
 
 function item(overrides: Partial<reviewsApi.ReviewSummary> = {}): reviewsApi.ReviewSummary {
@@ -48,6 +49,17 @@ function mockQueue(items: reviewsApi.ReviewSummary[]) {
 }
 
 describe('ReviewQueuePage', () => {
+  it('shows document-only attachments and keeps loaded rows after refresh fails', async () => {
+    const load = vi.spyOn(reviewsApi, 'fetchReviewQueue').mockResolvedValue({
+      items: [item({ media_count: 0, document_count: 2 })], next_cursor: null,
+    });
+    const qc = renderQueue();
+    expect(await screen.findByText(/2 个附件/)).toBeVisible();
+    load.mockRejectedValue(new Error('offline'));
+    await qc.invalidateQueries({ queryKey: ['review-queue'] });
+    expect(await screen.findByRole('alert')).toHaveTextContent('offline');
+    expect(screen.getByText('待审投稿')).toBeVisible();
+  });
   it('有待审条目时正常渲染队列', async () => {
     mockQueue([item()]);
     renderQueue();

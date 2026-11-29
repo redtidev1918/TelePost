@@ -20,20 +20,22 @@ from config.settings import (
     MAX_SUBMISSION_FILES,
 )
 from models.state import STATE
+from handlers.submission_controls import clear_control
 from utils.blacklist import is_blacklisted
 from utils.submission import create_session
 
 logger = logging.getLogger(__name__)
 
 
-async def can_start_submission(update: Update, context: CallbackContext) -> bool:
+async def can_start_submission(update: Update, context: CallbackContext, *,
+                               consume_quota: bool = True) -> bool:
     user_id = update.effective_user.id
     if is_blacklisted(user_id):
         await update.message.reply_text(tr('⚠️ 您已被列入黑名单，无法投稿。'))
         return False
 
     # 投稿频率限制（内存滑动窗口，重启清零）
-    if SUBMIT_LIMIT_PER_HOUR > 0:
+    if consume_quota and SUBMIT_LIMIT_PER_HOUR > 0:
         import time as _t
         now = _t.time()
         history = context.bot_data.setdefault("submit_times", {}).setdefault(user_id, [])
@@ -64,6 +66,7 @@ async def submit(update: Update, context: CallbackContext) -> int:
     # 每次 /submit 是一次新投稿：清除上一个会话的“已发媒体预览”标记，
     # 否则再次投稿时真实媒体预览不会重新发送。
     context.user_data.pop("preview_media_sent", None)
+    clear_control(context)
 
     await update.message.reply_text(_upload_hint(BOT_MODE), parse_mode="HTML", reply_markup=ReplyKeyboardRemove())
     return STATE["UPLOAD"]

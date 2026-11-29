@@ -1034,6 +1034,67 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/me/direct-publications": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The caller's confirmed direct publications
+         * @description Requires a verified human Mini App session. Ownership comes from recorded direct submission attribution.
+         */
+        get: {
+            parameters: {
+                query?: {
+                    cursor?: string;
+                    limit?: number;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Own direct publications and the next cursor */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            ok?: boolean;
+                            data?: {
+                                items: {
+                                    message_id: number;
+                                    title: string;
+                                    published_at: number;
+                                    channel_url: string;
+                                }[];
+                                next_cursor: string | null;
+                            };
+                        };
+                    };
+                };
+                401: components["responses"]["unauthorized"];
+                /** @description A human Mini App session is required */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/me/submissions/{review_id}": {
         parameters: {
             query?: never;
