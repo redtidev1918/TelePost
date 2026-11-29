@@ -33,6 +33,7 @@ class PublishedPostInput:
     media_compact: Optional[List[str]] = None     # legacy "kind:file_id" strings
     document_compact: Optional[List[str]] = None  # legacy "document:file_id:name"
     all_message_ids: Optional[List[int]] = None
+    direct_submitter_user_id: Optional[int] = None
 
 
 def content_type_of(media_compact, document_compact) -> str:
@@ -84,6 +85,7 @@ async def record_published_post(post: PublishedPostInput) -> Optional[int]:
         caption=caption,
         filename=filenames_of(docs),
         related_message_ids=post.all_message_ids or [],
+        direct_submitter_user_id=post.direct_submitter_user_id,
     )
     repo = PublishedPostRepository()
     post_id = await repo.insert(record)

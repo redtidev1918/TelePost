@@ -57,6 +57,10 @@ export class ApiError extends Error {
   }
 }
 
+export function isUnavailableResource(error: Error | null): boolean {
+  return error instanceof ApiError && [401, 403, 404].includes(error.status);
+}
+
 /** Presentation-only profile of the verified Mini App user (§identity). */
 export interface SessionUserProfile {
   telegram_user_id?: number;

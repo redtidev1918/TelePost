@@ -4,9 +4,11 @@ import { Button, Spinner } from '@telegram-apps/telegram-ui';
 import { useInfiniteQuery } from '@tanstack/react-query';
 import { useBotNavigate } from '../../lib/useBotNavigate';
 import { fetchReviewHistory, ReviewSummary } from '../../api/reviews';
+import { isUnavailableResource } from '../../api/client';
 import { StatusBadge, StatusTone } from '../../components/ui/StatusBadge';
 import { EmptyState } from '../../components/ui/EmptyState';
 import { PageSection } from '../../components/ui/PageSection';
+import { ReviewRefreshError } from '../../components/ui/ReviewRefreshError';
 
 /**
  * 审核 · 历史 (§history): the reviewer's read-only history of terminal review
@@ -46,7 +48,7 @@ export function ReviewHistoryPage() {
       </div>
     );
   }
-  if (query.isError) {
+  if (query.isError && (!query.data || isUnavailableResource(query.error))) {
     return (
       <EmptyState
         title={tr("暂时无法加载审核历史")}
@@ -60,43 +62,49 @@ export function ReviewHistoryPage() {
   }
   const items: ReviewSummary[] = query.data?.pages.flatMap((p) => p.items) ?? [];
   if (items.length === 0) {
-    return <EmptyState title={tr("还没有审核历史记录。")} hint={tr("处理过的投稿会按时间出现在这里。")} />;
+    return query.isError
+      ? <ReviewRefreshError error={query.error} retry={() => void query.refetch()} />
+      : <EmptyState title={tr("还没有审核历史记录。")} hint={tr("处理过的投稿会按时间出现在这里。")} />;
   }
 
   return (
     <div className="stack">
+      {query.isError && <ReviewRefreshError error={query.error} retry={() => void query.refetch()} />}
       <PageSection title={tr("审核历史")}>
         <div className="card">
-          {items.map((item) => (
-            <div
-              key={item.review_id}
-              className="card__row"
-              role="button"
-              tabIndex={0}
-              data-testid="review-history-item"
-              onClick={() => navigate(`/review/${item.review_id}`)}
-              onKeyDown={(event) => {
-                if (event.key === 'Enter' || event.key === ' ') {
-                  event.preventDefault();
-                  navigate(`/review/${item.review_id}`);
-                }
-              }}
-            >
-              <div className="card__row-title">{item.title || tr("审核 #{{p0}}", {p0: item.review_id})}</div>
-              <div className="card__row-meta">
-                {[
-                  item.tags.length ? item.tags.slice(0, 3).join(' ') : '',
-                  item.media_count ? tr("{{p0}} 个附件", {p0: item.media_count}) : '',
-                  item.spoiler ? tr("剧透") : '',
-                ].filter(Boolean).join(' · ')}
+          {items.map((item) => {
+            const attachmentCount = item.media_count + item.document_count;
+            return (
+              <div
+                key={item.review_id}
+                className="card__row"
+                role="button"
+                tabIndex={0}
+                data-testid="review-history-item"
+                onClick={() => navigate(`/review/${item.review_id}`)}
+                onKeyDown={(event) => {
+                  if (event.key === 'Enter' || event.key === ' ') {
+                    event.preventDefault();
+                    navigate(`/review/${item.review_id}`);
+                  }
+                }}
+              >
+                <div className="card__row-title">{item.title || tr("审核 #{{p0}}", {p0: item.review_id})}</div>
+                <div className="card__row-meta">
+                  {[
+                    item.tags.length ? item.tags.slice(0, 3).join(' ') : '',
+                    attachmentCount ? tr("{{p0}} 个附件", {p0: attachmentCount}) : '',
+                    item.spoiler ? tr("剧透") : '',
+                  ].filter(Boolean).join(' · ')}
+                </div>
+                <div className="card__row-foot">
+                  <StatusBadge tone={TONES[item.status] ?? 'neutral'}>
+                    {LABELS()[item.status] || item.status}
+                  </StatusBadge>
+                </div>
               </div>
-              <div className="card__row-foot">
-                <StatusBadge tone={TONES[item.status] ?? 'neutral'}>
-                  {LABELS()[item.status] || item.status}
-                </StatusBadge>
-              </div>
-            </div>
-          ))}
+            );
+          })}
         </div>
       </PageSection>
       {query.hasNextPage && (

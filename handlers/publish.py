@@ -634,6 +634,7 @@ async def save_published_post(user_id, message_id, data, media_list, doc_list,
         media_compact=list(media_list or []),
         document_compact=list(doc_list or []),
         all_message_ids=list(all_message_ids or []),
+        direct_submitter_user_id=col("direct_submitter_user_id", None),
     )
     try:
         return await record_published_post(post)
@@ -688,6 +689,8 @@ async def publish_from_files(bot, files, *, tags="", title="", note="", link="",
         submitter_username=submitter_username,
         submitter_display_name=submitter_display_name, source=source,
     )
+    if source == "miniapp":
+        data["direct_submitter_user_id"] = submitter_user_id
 
     service = PublicationService(
         delivery=_LegacyDeliveryPort(bot, reclassify_local=True),
@@ -804,6 +807,8 @@ async def publish_from_file_ids(bot, media, documents, *, tags="", title="",
             + ["document"] * len(documents)
         ),
     )
+    if source == "miniapp" and not review_chain_id:
+        data["direct_submitter_user_id"] = submitter_user_id
     media_compact = [f"{m['type']}:{m['file_id']}" for m in media]
     doc_compact = [
         f"document:{d['file_id']}:{d.get('filename', 'file')}" for d in documents
@@ -1354,7 +1359,7 @@ async def publish_submission(update: Update, context: CallbackContext) -> int:
         publish_success = True
 
         await save_published_post(
-            user_id, sent_message.message_id, data,
+            user_id, sent_message.message_id, {**dict(data), "direct_submitter_user_id": user_id},
             media_list, doc_list, all_message_ids,
         )
 

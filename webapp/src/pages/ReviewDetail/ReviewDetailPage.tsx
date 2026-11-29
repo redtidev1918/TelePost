@@ -17,13 +17,14 @@ import {
   RefetchAttempt,
 } from '../../api/reviews';
 import { SubmissionMedia } from '../../components/SubmissionMedia';
-import { ApiError } from '../../api/client';
+import { ApiError, isUnavailableResource } from '../../api/client';
 import { useBackButton } from '../../lib/useBackButton';
 import { PageHeader } from '../../components/ui/PageHeader';
 import { PageSection } from '../../components/ui/PageSection';
 import { StatusBadge, StatusTone } from '../../components/ui/StatusBadge';
 import { ActionBar } from '../../components/ui/ActionBar';
 import { EmptyState } from '../../components/ui/EmptyState';
+import { ReviewRefreshError } from '../../components/ui/ReviewRefreshError';
 
 /**
  * ReviewDetail (§30-§36, §review-detail-ux).
@@ -77,6 +78,7 @@ const REFETCH_LABELS = (): Record<string, string> => ({
 const ACTIVE_REFETCH_STATES = new Set([
   'requested',
   'admitted',
+  'running',
   'searching',
   'filtering',
   'candidate_found',
@@ -91,8 +93,12 @@ function formatElapsed(seconds: number): string {
 }
 
 export function ReviewDetailPage() {
-  useTranslation();
   const { id } = useParams<{ id: string }>();
+  return <ReviewDetail key={id} id={id!} />;
+}
+
+function ReviewDetail({ id }: { id: string }) {
+  useTranslation();
   const navigate = useBotNavigate();
   const queryClient = useQueryClient();
   useBackButton('/review');
@@ -147,6 +153,7 @@ export function ReviewDetailPage() {
     (approve.isError && errorMessage(approve.error)) ||
     (reject.isError && errorMessage(reject.error)) ||
     (refetch.isError && errorMessage(refetch.error)) ||
+    (spoiler.isError && errorMessage(spoiler.error)) ||
     null;
 
   if (review.isLoading) {
@@ -156,13 +163,14 @@ export function ReviewDetailPage() {
       </div>
     );
   }
-  if (review.isError || !review.data) {
+  if (!review.data || isUnavailableResource(review.error)) {
     return (
       <div className="stack">
         <PageHeader title={tr("审核")} />
         <EmptyState
           title={review.isError ? errorMessage(review.error) : tr("未找到该审核")}
           hint={tr("它可能已经被处理，或不在当前 bot 的范围内。")}
+          action={<Button onClick={() => void review.refetch()}>{tr("重试")}</Button>}
         />
       </div>
     );
@@ -177,6 +185,8 @@ export function ReviewDetailPage() {
   const refetchLabel =
     REFETCH_LABELS()[refetchStateName] || attempt?.label || refetchStateName;
   const actionable = item.status === 'pending' || item.status === 'failed';
+  const actionsDisabled = review.isError ||
+    approve.isPending || reject.isPending || spoiler.isPending || refetch.isPending;
 
   return (
     <div className="stack">
@@ -185,6 +195,7 @@ export function ReviewDetailPage() {
         subtitle={tr("审核 #{{p0}}", {p0: item.id})}
       />
       <ChannelPostButton url={item.channel_url} testId="review-channel" />
+      {review.isError && <ReviewRefreshError error={review.error} retry={() => void review.refetch()} />}
 
       <div className="card">
         <div className="card__row card__row--static">
@@ -258,7 +269,7 @@ export function ReviewDetailPage() {
               )}
             </div>
             <details className="details-panel">
-              <summary />
+              <summary>{tr("任务详情")}</summary>
               <div style={{ padding: '0 14px 12px' }}>
                 {(attempt.progress?.task_id || attempt.task_id) && (
                   <>
@@ -286,7 +297,7 @@ export function ReviewDetailPage() {
         </PageSection>
       )}
 
-      {mutationError && <div className="error-box">{mutationError}</div>}
+      {mutationError && <div className="error-box" role="alert">{mutationError}</div>}
 
       {/* Reviewer mutations (§30-§35) — all server-side RBAC, no blind retry */}
       {actionable && (
@@ -297,7 +308,7 @@ export function ReviewDetailPage() {
                 size="l"
                 stretched
                 loading={approve.isPending}
-                disabled={approve.isPending || refetch.isPending}
+                disabled={actionsDisabled}
                 data-testid="approve"
                 onClick={() => approve.mutate()}
               >
@@ -305,26 +316,28 @@ export function ReviewDetailPage() {
             }
             secondary={
               <>
-                <Button
+                {item.status === 'pending' && <Button
                   size="m"
                   mode="bezeled"
                   data-testid="edit-before-publish"
+                  disabled={actionsDisabled}
                   onClick={() => navigate(`/review/${item.id}/edit`)}
                 >
-                  {tr("编辑后发布")}</Button>
-                <Button
+                  {tr("编辑后发布")}</Button>}
+                {item.status === 'pending' && <Button
                   size="m"
                   mode="bezeled"
                   loading={refetch.isPending}
-                  disabled={refetch.isPending || refetchState.isPending || refetchState.isError || refetchActive}
+                  disabled={actionsDisabled || !refetchState.data || refetchState.isError || refetchActive}
                   onClick={() => refetch.mutate()}
                 >
-                  {tr("重抓")}</Button>
+                  {tr("重抓")}</Button>}
                 <Button
                   size="m"
                   mode="bezeled"
-                  disabled={spoiler.isPending || item.spoiler}
-                  onClick={() => spoiler.mutate(true)}
+                  disabled={actionsDisabled}
+                  aria-pressed={item.spoiler}
+                  onClick={() => spoiler.mutate(!item.spoiler)}
                 >
                   {tr("剧透")}</Button>
               </>
@@ -346,7 +359,7 @@ export function ReviewDetailPage() {
                       mode="outline"
                       stretched
                       loading={reject.isPending}
-                      disabled={reject.isPending}
+                      disabled={actionsDisabled}
                       style={{ color: 'var(--tgui--destructive_text_color)' }}
                       data-testid="reject-confirm"
                       onClick={() => reject.mutate()}
@@ -369,7 +382,7 @@ export function ReviewDetailPage() {
               <Button
                 mode="outline"
                 stretched
-                disabled={reject.isPending}
+                disabled={actionsDisabled}
                 style={{ color: 'var(--tgui--destructive_text_color)' }}
                 data-testid="reject"
                 onClick={() => setRejectOpen(true)}

@@ -62,6 +62,20 @@ export interface OwnSubmissionPage {
   next_cursor: string | null;
 }
 
+export interface OwnDirectPublication {
+  message_id: number;
+  title: string;
+  published_at: number;
+  channel_url: string;
+}
+
+export function fetchMyDirectPublications(cursor?: string | null) {
+  const query = cursor ? `?cursor=${encodeURIComponent(cursor)}` : '';
+  return apiFetch<{ items: OwnDirectPublication[]; next_cursor: string | null }>(
+    `/me/direct-publications${query}`,
+  );
+}
+
 /** User-facing status groups used by the Mine filters. */
 export type MineFilter = 'all' | 'active' | 'done' | 'other';
 

@@ -63,6 +63,67 @@ def _session_token(uid: int, roles, *, secret="s" * 40):
     return issue_session(uid, roles, username=f"user{uid}")
 
 
+@pytest.mark.asyncio
+async def test_direct_history_uses_verified_ownership_and_paginates(monkeypatch, tmp_path):
+    from database import db_manager
+    from telepost.application.posts import PublishedPostInput, record_published_post
+    from telepost.storage.sqlite.submitter_notifications import SubmitterNotificationRepository
+
+    monkeypatch.setattr(db_manager, "DB_PATH", str(tmp_path / "direct-history.db"))
+    await db_manager.init_db()
+
+    async def archive(mid, owner=None):
+        return await record_published_post(PublishedPostInput(
+            user_id=7, username="example", main_message_id=mid, title=f"Example {mid}",
+            direct_submitter_user_id=owner,
+        ))
+
+    await archive(101)
+    # The channel listener may have created the archive before the publish handler.
+    await archive(101, 7)
+    await archive(101, 8)
+    await archive(102)
+    await archive(103)
+    await archive(104, 8)
+    await archive(105)
+    notifications = SubmitterNotificationRepository()
+    await notifications.enqueue(102, 7, {
+        "publication_id": 102, "source": "chat_direct", "submitter_user_id": 7,
+    })
+    await notifications.enqueue(103, 7, {
+        "publication_id": 103, "source": "api_direct", "submitter_user_id": 7,
+    })
+    await notifications.enqueue_manager("publication:105", 99, {
+        "publication_id": 105, "source": "chat_direct", "submitter_user_id": 7,
+        "actor_kind": "user",
+    })
+    app, _ = _make_app(monkeypatch)
+    client = await _client(app)
+    route = "/api/v1/me/direct-publications"
+    headers = {"Authorization": f"Bearer {_session_token(7, ['user'])}"}
+    try:
+        assert (await client.get(route)).status == 401
+        with patch.object(api_server, "authenticate", AsyncMock(return_value={
+            "id": 1, "telegram_user_id": 7, "name": "example service",
+        })):
+            assert (await client.get(route, headers={"Authorization": "Bearer tp_example"})).status == 403
+        response = await client.get(route, params={"limit": 1}, headers=headers)
+        assert response.status == 200
+        page = (await response.json())["data"]
+        assert [item["message_id"] for item in page["items"]] == [105]
+        response = await client.get(route, params={"cursor": page["next_cursor"]}, headers=headers)
+        assert response.status == 200
+        page = (await response.json())["data"]
+        assert [item["message_id"] for item in page["items"]] == [102, 101]
+        assert "submitter_user_id" not in page["items"][0]
+        assert page["next_cursor"] is None
+        other = {"Authorization": f"Bearer {_session_token(8, ['user'])}"}
+        response = await client.get(route, headers=other)
+        assert [item["message_id"] for item in (await response.json())["data"]["items"]] == [104]
+    finally:
+        await client.close()
+
+
 class TestMiniAppSession:
     @pytest.fixture(autouse=True)
     def _auth_token(self, monkeypatch):

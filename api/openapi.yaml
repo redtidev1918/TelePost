@@ -892,6 +892,39 @@ paths:
                     properties:
                       hidden: {type: integer}
         '401': {$ref: '#/components/responses/unauthorized'}
+  /me/direct-publications:
+    get:
+      summary: The caller's confirmed direct publications
+      description: Requires a verified human Mini App session. Ownership comes from recorded direct submission attribution.
+      parameters:
+        - {name: cursor, in: query, required: false, schema: {type: string}}
+        - {name: limit, in: query, required: false, schema: {type: integer, minimum: 1, maximum: 100}}
+      responses:
+        '200':
+          description: Own direct publications and the next cursor
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  ok: {type: boolean}
+                  data:
+                    type: object
+                    required: [items, next_cursor]
+                    properties:
+                      items:
+                        type: array
+                        items:
+                          type: object
+                          required: [message_id, title, published_at, channel_url]
+                          properties:
+                            message_id: {type: integer}
+                            title: {type: string}
+                            published_at: {type: number}
+                            channel_url: {type: string}
+                      next_cursor: {type: [string, 'null']}
+        '401': {$ref: '#/components/responses/unauthorized'}
+        '403': {description: A human Mini App session is required}
   /me/submissions/{review_id}:
     get:
       summary: User-safe detail of one of the caller's logical submissions
