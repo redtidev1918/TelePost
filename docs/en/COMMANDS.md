@@ -148,7 +148,7 @@ Example: `/schedule add weekly-hot sunday 20:00 10`
 
 ## Submission flow commands
 
-Send or forward attachments in a private chat to start a draft, then tap **Open preview**.
+Send or forward attachments in a private chat to start a draft, then follow the reply to add tags or preview the draft.
 The attachment caption can fill the note, and its hashtags are imported automatically.
 Each submission requires an attachment and a tag. The title, note and link are optional.
 

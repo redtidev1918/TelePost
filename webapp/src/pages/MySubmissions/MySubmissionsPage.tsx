@@ -8,6 +8,7 @@ import {
   canDeleteHistory,
   deleteAllMySubmissions,
   deleteMySubmission,
+  fetchMyDirectPublications,
   fetchMySubmissions,
   LogicalSubmission,
   matchesFilter,
@@ -17,10 +18,10 @@ import { PageHeader } from '../../components/ui/PageHeader';
 import { Segmented } from '../../components/ui/Segmented';
 import { StatusBadge, StatusTone } from '../../components/ui/StatusBadge';
 import { EmptyState } from '../../components/ui/EmptyState';
+import { ChannelPostButton } from '../../components/ChannelPostButton';
 
 /**
- * 我的投稿 (§mine): the verified user's LOGICAL submissions, one row per review
- * chain, presented as personal content history — not a database table.
+ * 我的投稿 (§mine): confirmed direct publications and one row per review chain.
  *
  * Destructive and low-frequency actions (delete a row, clear finished history)
  * live behind overflow controls instead of sitting on every row, but they keep
@@ -157,31 +158,41 @@ export function MySubmissionsPage() {
     initialPageParam: null as string | null,
     getNextPageParam: (last) => last.next_cursor,
   });
+  const directQuery = useInfiniteQuery({
+    queryKey: ['my-direct-publications'],
+    refetchInterval: 5_000,
+    queryFn: ({ pageParam }) => fetchMyDirectPublications(pageParam),
+    initialPageParam: null as string | null,
+    getNextPageParam: (last) => last.next_cursor,
+  });
 
-  if (query.isLoading) {
+  if (query.isLoading || directQuery.isLoading) {
     return (
       <div className="page-loading">
         <Spinner size="m" />
       </div>
     );
   }
-  if (query.isError) {
+  const all: LogicalSubmission[] = query.data?.pages.flatMap((p) => p.items) ?? [];
+  const direct = directQuery.data?.pages.flatMap((p) => p.items) ?? [];
+  const count = all.length + direct.length;
+  if (count === 0 && (query.isError || directQuery.isError)) {
     return (
       <div className="stack">
         <PageHeader title={tr("我的投稿")} />
-        <EmptyState title={tr("暂时无法加载投稿记录")} hint={(query.error as Error).message} />
+        <EmptyState title={tr("暂时无法加载投稿记录")} hint={(query.error ?? directQuery.error)?.message} />
       </div>
     );
   }
 
-  const all: LogicalSubmission[] = query.data?.pages.flatMap((p) => p.items) ?? [];
   const items = all.filter((item) => matchesFilter(item.status, filter));
+  const showDirect = matchesFilter('published', filter);
 
   return (
     <div className="stack">
       <PageHeader
         title={tr("我的投稿")}
-        subtitle={all.length > 0 ? tr("共 {{p0}} 条记录", {p0: all.length}) : undefined}
+        subtitle={count > 0 ? tr("共 {{p0}} 条记录", {p0: count}) : undefined}
         action={
           all.length > 0 ? (
             <Button
@@ -196,7 +207,7 @@ export function MySubmissionsPage() {
         }
       />
 
-      {all.length === 0 ? (
+      {count === 0 ? (
         <EmptyState
           title={tr("还没有投稿")}
           hint={tr("发布第一条内容后，这里会保留你的投稿进度和结果。")}
@@ -213,7 +224,7 @@ export function MySubmissionsPage() {
             options={FILTERS()}
             onChange={setFilter}
           />
-          <div className={`overflow-panel${moreOpen ? ' overflow-panel--open' : ''}`}>
+          {all.length > 0 && <div className={`overflow-panel${moreOpen ? ' overflow-panel--open' : ''}`}>
             <div className="card">
               <div className="card__row card__row--static">
                 <Button
@@ -224,21 +235,50 @@ export function MySubmissionsPage() {
                   loading={clearHistory.isPending}
                   data-testid="mine-clear-history"
                   onClick={() => {
-                    if (window.confirm(tr("隐藏所有已结束的投稿记录？频道内容不受影响。"))) {
+                    if (window.confirm(tr("隐藏所有已结束的审核记录？频道内容不受影响。"))) {
                       void clearHistory.mutate();
                     }
                   }}
                 >
-                  {tr("清理已结束的记录")}</Button>
+                  {tr("清理已结束的审核记录")}</Button>
                 <div className="mutation-help" style={{ marginTop: 6 }}>
                   {tr("只隐藏你自己的历史记录，不会删除频道里已发布的内容。")}</div>
               </div>
             </div>
-          </div>
+          </div>}
 
-          {items.length === 0 ? (
+          {showDirect && direct.length > 0 && (
+            <section className="stack" aria-label={tr("直接发布的投稿")}>
+              <h2>{tr("直接发布的投稿")}</h2>
+              {direct.map((post) => (
+                <div className="card" key={post.message_id} data-testid="mine-direct-item">
+                  <div className="card__row card__row--static">
+                    <div className="card__row-title">{post.title || tr("未命名投稿")}</div>
+                    <div className="card__row-meta">{formatDay(post.published_at)}</div>
+                    <div className="card__row-foot"><StatusBadge tone="good">{tr("已发布")}</StatusBadge></div>
+                    <ChannelPostButton url={post.channel_url} testId={`mine-direct-channel-${post.message_id}`} />
+                  </div>
+                </div>
+              ))}
+              {directQuery.hasNextPage && (
+                <Button
+                  mode="bezeled"
+                  stretched
+                  loading={directQuery.isFetchingNextPage}
+                  onClick={() => void directQuery.fetchNextPage()}
+                >
+                  {tr("加载更多直发记录")}
+                </Button>
+              )}
+            </section>
+          )}
+          {(query.isError || (showDirect && directQuery.isError)) && (
+            <EmptyState title={tr("部分投稿记录暂时无法加载")} />
+          )}
+          {items.length === 0 && !(showDirect && direct.length) && !query.isError && !directQuery.isError && (
             <EmptyState title={tr("该分类下暂无投稿")} />
-          ) : (
+          )}
+          {items.length > 0 && (
             <div className="stack">
               {items.map((item) => (
                 <SubmissionRow
@@ -260,7 +300,7 @@ export function MySubmissionsPage() {
             >
               {tr("加载更多")}</Button>
           )}
-          <div className="mutation-help">{tr("点击一条记录可以查看详情、重投或编辑记录。")}</div>
+          {all.length > 0 && <div className="mutation-help">{tr("点击一条记录可以查看详情、重投或编辑记录。")}</div>}
         </>
       )}
     </div>

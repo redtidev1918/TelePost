@@ -98,10 +98,10 @@ def _doc_update():
     return Update(update_id=3, message=msg)
 
 
-def _callback_update(data):
+def _callback_update(data, message_id):
     user = User(id=42, is_bot=False, first_name="T", username="tester")
     chat = Chat(id=42, type="private")
-    msg = Message(message_id=99, date=0, chat=chat, from_user=user, text="预览")
+    msg = Message(message_id=message_id, date=0, chat=chat, from_user=user, text="预览")
     from telegram import CallbackQuery
     cq = CallbackQuery(id="cq1", from_user=user, chat_instance="ci", message=msg, data=data)
     return Update(update_id=4, callback_query=cq)
@@ -126,7 +126,8 @@ async def test_full_submission_conversation(monkeypatch, tmp_path):
 
     monkeypatch.setattr(ms, "is_blacklisted", lambda uid: False)
     # 发布落地不依赖搜索索引/统计，仅验证状态流转与消息
-    monkeypatch.setattr(publish, "save_published_post", AsyncMock())
+    archive = AsyncMock()
+    monkeypatch.setattr(publish, "save_published_post", archive)
 
     def _inject(u):
         u.set_bot(bot)
@@ -155,24 +156,26 @@ async def test_full_submission_conversation(monkeypatch, tmp_path):
 
     # 2) 发媒体
     await process(_photo_update())
-    assert any("已接收媒体" in t for k, t in bot.outbox if k == "text")
+    assert any("包含 1 个附件" in t for k, t in bot.outbox if k == "text")
 
     # 3) 发文档
     await process(_doc_update())
-    assert any("已接收文件" in t for k, t in bot.outbox if k == "text")
+    assert any("包含 2 个附件" in t for k, t in bot.outbox if k == "text")
 
     # 4) 完成上传 → 预览
     await process(_text_update("/done_media"))
     assert any("标题" in t for k, t in bot.outbox if k == "text")
 
     # 5) 编辑标签（回调 → EDIT → 文本 → 回 PREVIEW）
-    await process(_callback_update("edit_tag"))
+    await process(_callback_update("edit_tag", bot._mid))
     await process(_text_update("#新标签, 测试"))
     assert any("标签已更新" in t for k, t in bot.outbox if k == "text")
     assert any("Tags:" in t for k, t in bot.outbox if k == "text")
 
     # 6) 确认发布
-    await process(_callback_update("publish"))
+    await process(_callback_update("publish", bot._mid))
+    archive.assert_awaited_once()
+    assert archive.await_args.args[2]["direct_submitter_user_id"] == 42
     kinds = [k for k, _ in bot.outbox]
     assert "photo" in kinds and "document" in kinds, f"发布应包含媒体与文档: {kinds}"
 

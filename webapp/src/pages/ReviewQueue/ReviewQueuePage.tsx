@@ -5,9 +5,11 @@ import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import { useBotNavigate } from '../../lib/useBotNavigate';
 import { reviewStatusLabel } from '../../lib/reviewStatus';
 import { fetchReviewHistory, fetchReviewQueue, ReviewSummary } from '../../api/reviews';
+import { isUnavailableResource } from '../../api/client';
 import { StatusBadge } from '../../components/ui/StatusBadge';
 import { EmptyState } from '../../components/ui/EmptyState';
 import { PageSection } from '../../components/ui/PageSection';
+import { ReviewRefreshError } from '../../components/ui/ReviewRefreshError';
 
 /**
  * 审核 · 待处理 (§review-workspace).
@@ -91,7 +93,7 @@ export function ReviewQueuePage() {
       </div>
     );
   }
-  if (query.isError) {
+  if (query.isError && (!query.data || isUnavailableResource(query.error))) {
     return (
       <EmptyState
         title={tr("暂时无法加载待审队列")}
@@ -105,41 +107,47 @@ export function ReviewQueuePage() {
   }
   const items: ReviewSummary[] = query.data?.pages.flatMap((p) => p.items) ?? [];
   if (items.length === 0) {
-    return <QueueEmptyState />;
+    return query.isError
+      ? <ReviewRefreshError error={query.error} retry={() => void query.refetch()} />
+      : <QueueEmptyState />;
   }
 
   return (
     <div className="stack">
+      {query.isError && <ReviewRefreshError error={query.error} retry={() => void query.refetch()} />}
       <PageSection title={items.length > 1 ? tr("待处理 {{p0}} 条", {p0: items.length}) : tr("待处理")}>
         <div className="card" data-testid="review-queue-list">
-          {items.map((item) => (
-            <div
-              key={item.review_id}
-              className="card__row"
-              role="button"
-              tabIndex={0}
-              data-testid="review-queue-item"
-              onClick={() => navigate(`/review/${item.review_id}`)}
-              onKeyDown={(event) => {
-                if (event.key === 'Enter' || event.key === ' ') {
-                  event.preventDefault();
-                  navigate(`/review/${item.review_id}`);
-                }
-              }}
-            >
-              <div className="card__row-title">{item.title || tr("审核 #{{p0}}", {p0: item.review_id})}</div>
-              <div className="card__row-meta">
-                {[
-                  item.tags.slice(0, 3).join(' '),
-                  item.media_count ? tr("{{p0}} 个附件", {p0: item.media_count}) : '',
-                  item.spoiler ? tr("剧透") : '',
-                ].filter(Boolean).join(' · ')}
+          {items.map((item) => {
+            const attachmentCount = item.media_count + item.document_count;
+            return (
+              <div
+                key={item.review_id}
+                className="card__row"
+                role="button"
+                tabIndex={0}
+                data-testid="review-queue-item"
+                onClick={() => navigate(`/review/${item.review_id}`)}
+                onKeyDown={(event) => {
+                  if (event.key === 'Enter' || event.key === ' ') {
+                    event.preventDefault();
+                    navigate(`/review/${item.review_id}`);
+                  }
+                }}
+              >
+                <div className="card__row-title">{item.title || tr("审核 #{{p0}}", {p0: item.review_id})}</div>
+                <div className="card__row-meta">
+                  {[
+                    item.tags.slice(0, 3).join(' '),
+                    attachmentCount ? tr("{{p0}} 个附件", {p0: attachmentCount}) : '',
+                    item.spoiler ? tr("剧透") : '',
+                  ].filter(Boolean).join(' · ')}
+                </div>
+                <div className="card__row-foot">
+                  <StatusBadge tone="progress">{tr("待审核")}</StatusBadge>
+                </div>
               </div>
-              <div className="card__row-foot">
-                <StatusBadge tone="progress">{tr("待审核")}</StatusBadge>
-              </div>
-            </div>
-          ))}
+            );
+          })}
         </div>
       </PageSection>
       {query.hasNextPage && (
