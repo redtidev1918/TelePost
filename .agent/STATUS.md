@@ -1,5 +1,11 @@
 # 工程状态（TelePost）
 
+## 2026-11-29 Mini App 投稿历史与审核端
+
+- [#404](https://github.com/redtidev1918/TelePost/pull/404) 同时修复直发稿件的归属查询，以及审核端的附件计数、刷新和编辑定稿。该 PR 叠在 #403 上；GitHub 与 VPS Gitea 已同步 `04c42a5`。
+- 本地 Python 1691 项通过、2 项跳过，Mini App 100 项测试与 29 项浏览器测试通过。GitHub 14 项适用检查通过。
+- Fly 手动部署 `2.85.0+miniapp.04c42a5`，双 Bot 就绪，HTTP 冒烟 4/4，机内 doctor 24/24，线上 Mini App 静态资源已核对。Telegram 用户登录后的历史显示和审核操作仍待验收。回滚点为 `2.85.0+pr403.8f32f9d`；镜像摘要记在部署仓的生产状态记录。
+
 ## 2026-11-29 私聊附件投稿（2.85.0）
 
 - 功能 [#399](https://github.com/redtidev1918/TelePost/pull/399) 与发版 [#400](https://github.com/redtidev1918/TelePost/pull/400) 均在适用 CI 通过后合并。本地全量 1684 项通过、2 项跳过。
