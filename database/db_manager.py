@@ -755,7 +755,8 @@ async def init_db():
                     heat_score REAL DEFAULT 0,
                     last_update REAL,
                     related_message_ids TEXT,
-                    is_deleted INTEGER DEFAULT 0
+                    is_deleted INTEGER DEFAULT 0,
+                    direct_submitter_user_id INTEGER
                 )
             ''')
             
@@ -766,6 +767,15 @@ async def init_db():
             except Exception:
                 # 字段已存在，忽略错误
                 pass
+
+            post_columns = await conn.execute('PRAGMA table_info(published_posts)')
+            if "direct_submitter_user_id" not in {row[1] for row in await post_columns.fetchall()}:
+                await conn.execute('ALTER TABLE published_posts ADD COLUMN direct_submitter_user_id INTEGER')
+            await conn.execute(
+                'CREATE INDEX IF NOT EXISTS idx_posts_direct_submitter '
+                'ON published_posts(direct_submitter_user_id, publish_time DESC, message_id DESC) '
+                'WHERE direct_submitter_user_id IS NOT NULL'
+            )
             
             # 创建索引以提升查询性能
             await conn.execute('CREATE INDEX IF NOT EXISTS idx_heat_score ON published_posts(heat_score DESC)')

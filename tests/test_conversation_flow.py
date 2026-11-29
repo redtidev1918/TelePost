@@ -126,7 +126,8 @@ async def test_full_submission_conversation(monkeypatch, tmp_path):
 
     monkeypatch.setattr(ms, "is_blacklisted", lambda uid: False)
     # 发布落地不依赖搜索索引/统计，仅验证状态流转与消息
-    monkeypatch.setattr(publish, "save_published_post", AsyncMock())
+    archive = AsyncMock()
+    monkeypatch.setattr(publish, "save_published_post", archive)
 
     def _inject(u):
         u.set_bot(bot)
@@ -173,6 +174,8 @@ async def test_full_submission_conversation(monkeypatch, tmp_path):
 
     # 6) 确认发布
     await process(_callback_update("publish", bot._mid))
+    archive.assert_awaited_once()
+    assert archive.await_args.args[2]["direct_submitter_user_id"] == 42
     kinds = [k for k, _ in bot.outbox]
     assert "photo" in kinds and "document" in kinds, f"发布应包含媒体与文档: {kinds}"
 

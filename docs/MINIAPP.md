@@ -249,8 +249,9 @@ frame-ancestors 'self' https://*.telegram.org
   禁止重回 imperative Dashboard 挂载或自写文件管理器。
 - 底部导航不覆盖内容：`.page` 是唯一滚动区，预留运行时测量的 Tabbar 高度
   （`--app-tabbar-reserve`）+ SDK safe area；不硬编码设备偏移。
-- `我的投稿` = human-owned logical submission：一个 review chain 一条（refetch
-  代际折叠）、`/me/submissions/{id}` 为用户安全详情；服务/自动化稿永不出现。
-- 软删除历史（`DELETE /me/submissions/{id}`）：仅删除自己的已终态投稿历史，
+- `我的投稿` 同时显示审核记录和「直接发布的投稿」。审核记录按审核链合并重抓代际，
+  `/me/submissions/{id}` 提供本人详情。直发档案有明确的投稿者归属，或可从发布通知
+  中核实归属时，`/me/direct-publications` 返回记录和频道入口。服务稿不出现在个人历史中。
+- 隐藏审核历史（`DELETE /me/submissions/{id}`）：仅隐藏自己的已终态审核记录，
   从列表/详情隐藏，不触碰审核队列、已发布频道消息与审计；
   `preparing / pending / publishing` 不允许删除。
