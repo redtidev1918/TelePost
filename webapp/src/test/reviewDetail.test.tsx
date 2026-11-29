@@ -111,6 +111,18 @@ describe('ReviewDetailPage', () => {
     expect(screen.queryByTestId('review-channel')).toBeNull();
   });
 
+  it('retains the detail and suspends actions if the status refresh fails', async () => {
+    mockReview();
+    vi.spyOn(reviewsApi, 'fetchRefetchAttempt').mockResolvedValue({ attempt: null, lineage: [] });
+    const qc = renderDetail();
+    await screen.findByText('测试投稿');
+    vi.mocked(reviewsApi.fetchReview).mockRejectedValue(new Error('offline'));
+    await qc.invalidateQueries({ queryKey: ['review', '7'] });
+    expect(await screen.findByRole('alert')).toHaveTextContent('offline');
+    expect(screen.getByText('测试投稿')).toBeVisible();
+    expect(screen.getByTestId('approve')).toBeDisabled();
+  });
+
   // §refetch-lifecycle: the durable job id, the stage the remote state proves,
   // and the elapsed wait must all be visible, and an active canonical state must
   // keep the button disabled even though the wire still reports legacy `admitted`.

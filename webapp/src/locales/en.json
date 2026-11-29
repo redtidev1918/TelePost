@@ -1,4 +1,9 @@
 {
+  "审核信息刷新失败，当前显示的是上次加载的内容。": "Could not refresh. Showing the last loaded review data.",
+  "任务详情": "Task details",
+  "草稿": "Draft",
+  "已定稿": "Finalized",
+  "暂时无法加载审核编辑页": "Could not load the review editor",
   "登录失败": "Sign-in failed",
   "未登录": "Not signed in",
   "会话已过期，请重新打开小程序": "Session expired. Reopen the Mini App.",

@@ -15,6 +15,7 @@ import { useParams } from 'react-router-dom';
 import { useBotNavigate } from '../../lib/useBotNavigate';
 import {
   EditorialChangeSet,
+  EditorialPatch,
   EditorialRevision,
   createEditorialRevision,
   fetchEditorialRevisions,
@@ -47,19 +48,28 @@ import { EmptyState } from '../../components/ui/EmptyState';
  * disabled until the revision is finalized.
  */
 export function ReviewEditPage() {
-  useTranslation();
   const { id } = useParams<{ id: string }>();
+  return <ReviewEdit key={id} id={id!} />;
+}
+
+function ReviewEdit({ id }: { id: string }) {
+  useTranslation();
   const navigate = useBotNavigate();
   const queryClient = useQueryClient();
   useBackButton(`/review/${id}`);
 
-  const review = useQuery({ queryKey: ['review', id], queryFn: () => fetchReview(id!) });
+  const review = useQuery({
+    queryKey: ['review', id],
+    queryFn: () => fetchReview(id),
+    refetchInterval: 5_000,
+  });
   const revisions = useQuery({
     queryKey: ['review-revisions', id],
     queryFn: () => fetchEditorialRevisions(id!),
   });
 
   const [revisionId, setRevisionId] = useState<number | null>(null);
+  const [baseVersion, setBaseVersion] = useState<number | null>(null);
   const [title, setTitle] = useState('');
   const [note, setNote] = useState('');
   const [tags, setTags] = useState('');
@@ -76,11 +86,14 @@ export function ReviewEditPage() {
     return list.find((r) => r.id === revisionId) ?? list[list.length - 1];
   }, [revisions.data, revisionId]);
 
-  // Load an existing draft (or the latest revision) into the form.
+  // Keep edits based on the version that hydrated the form. A background
+  // update to the same draft must still be detected by the server's version check.
   useEffect(() => {
     if (!active) return;
     setRevisionId(active.id);
-    const snap = active.status === 'draft' ? active.edited_snapshot : active.edited_snapshot;
+    setBaseVersion(active.version);
+    setPreview('');
+    const snap = active.edited_snapshot;
     setTitle(snap.title);
     setNote(snap.note);
     setTags(snap.tags);
@@ -89,28 +102,45 @@ export function ReviewEditPage() {
     setOrder(snap.media_order);
     setRemoved(snap.removed);
     setSeverity(active.severity);
-  }, [active?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [active?.id, active?.status]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const editable = !active || active.status === 'draft';
   const changeSet: EditorialChangeSet = active?.change_set || {};
+  const reviewOpen = review.data?.status === 'pending';
+  const draftFields = (): Omit<EditorialPatch, 'expected_version'> => ({
+    title, note, tags, link, spoiler, media_order: order, removed, severity,
+  });
+  const storeRevision = (revision: EditorialRevision) => {
+    queryClient.setQueryData<{ revisions: EditorialRevision[] }>(['review-revisions', id], (old) => {
+      const revisions = old?.revisions ?? [];
+      return {
+        revisions: revisions.some((entry) => entry.id === revision.id)
+          ? revisions.map((entry) => entry.id === revision.id ? revision : entry)
+          : [...revisions, revision],
+      };
+    });
+    setBaseVersion(revision.version);
+  };
+  const saveDraft = async () => {
+    const saved = await updateEditorialRevision(id, active!.id, {
+      expected_version: baseVersion!,
+      ...draftFields(),
+    });
+    storeRevision(saved);
+    return saved;
+  };
 
   const create = useMutation({
     mutationFn: () => createEditorialRevision(id!),
     onSuccess: (rev) => {
+      storeRevision(rev);
       setRevisionId(rev.id);
-      void queryClient.invalidateQueries({ queryKey: ['review-revisions', id] });
       setMessage(tr("已创建新版本草稿"));
     },
     onError: (error) => setMessage(errorMessage(error)),
   });
 
   const save = useMutation({
-    mutationFn: () =>
-      updateEditorialRevision(id!, active!.id, {
-        expected_version: active!.version,
-        title, note, tags, link, spoiler,
-        media_order: order, removed, severity,
-      }),
+    mutationFn: saveDraft,
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ['review-revisions', id] });
       setMessage(tr("草稿已保存"));
@@ -119,9 +149,12 @@ export function ReviewEditPage() {
   });
 
   const finalize = useMutation({
-    mutationFn: () => finalizeEditorialRevision(id!, active!.id, active!.version),
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: ['review-revisions', id] });
+    mutationFn: async () => {
+      const saved = await saveDraft();
+      return finalizeEditorialRevision(id, saved.id, saved.version);
+    },
+    onSuccess: (revision) => {
+      storeRevision(revision);
       setMessage(tr("已定稿，可以发布此版本"));
     },
     onError: (error) => setMessage(errorMessage(error)),
@@ -137,18 +170,22 @@ export function ReviewEditPage() {
     onError: (error) => setMessage(errorMessage(error)),
   });
 
-  const runPreview = async () => {
-    if (!active) return;
-    try {
-      if (active.status === 'draft') await save.mutateAsync();
-      const result = await previewEditorialRevision(id!, active.id);
+  const previewRevision = useMutation({
+    mutationFn: () => previewEditorialRevision(id, active!.id,
+      active!.status === 'draft' ? draftFields() : undefined),
+    onMutate: () => setPreview(''),
+    onSuccess: (result) => {
       setPreview(
         new DOMParser().parseFromString(result.caption, 'text/html').body.textContent || '',
       );
-    } catch (error) {
-      setMessage(errorMessage(error));
-    }
-  };
+      setMessage(null);
+    },
+    onError: (error) => setMessage(errorMessage(error)),
+  });
+
+  const busy = create.isPending || save.isPending || finalize.isPending ||
+    publish.isPending || previewRevision.isPending;
+  const editable = reviewOpen && active?.status === 'draft' && baseVersion !== null && !busy;
 
   if (review.isLoading || revisions.isLoading) {
     return (
@@ -157,11 +194,15 @@ export function ReviewEditPage() {
       </div>
     );
   }
-  if (review.isError || !review.data) {
+  if (review.isError || revisions.isError || !review.data) {
+    const error = review.error || revisions.error;
     return (
       <div className="stack">
         <PageHeader title={tr("编辑后发布")} />
-        <EmptyState title={tr("未找到该审核")} />
+        <EmptyState title={tr("暂时无法加载审核编辑页")} hint={error?.message}
+          action={<Button onClick={() => void Promise.all([review.refetch(), revisions.refetch()])}>
+            {tr("重试")}
+          </Button>} />
       </div>
     );
   }
@@ -186,6 +227,7 @@ export function ReviewEditPage() {
     return (
       <div className="stack">
         <PageHeader title={tr("编辑后发布")} subtitle={tr("审核 #{{p0}}", {p0: item.id})} />
+        {message && <div className="error-box" role="alert">{message}</div>}
         <EmptyState
           title={tr("还没有编辑版本")}
           hint={tr("创建一个版本后即可修改标题、标签、简介和附件顺序，原稿不会被删除。")}
@@ -193,8 +235,9 @@ export function ReviewEditPage() {
             <Button
               stretched
               loading={create.isPending}
+              disabled={busy || !reviewOpen}
               data-testid="create-revision"
-              onClick={() => void create.mutateAsync()}
+              onClick={() => create.mutate()}
             >
               {tr("开始编辑（创建版本 1）")}</Button>
           }
@@ -215,7 +258,12 @@ export function ReviewEditPage() {
           <div className="card__row-meta">{tr("当前版本")}</div>
           <div className="card__row-foot">
             <StatusBadge tone={active.status === 'finalized' ? 'good' : 'progress'}>
-              {tr("版本 ")}{active.revision_number} · {active.status}
+              {tr("版本 ")}{active.revision_number} · {({
+                draft: tr("草稿"),
+                finalized: tr("已定稿"),
+                published: tr("已发布"),
+                superseded: tr("已被替换"),
+              })[active.status]}
             </StatusBadge>
           </div>
         </div>
@@ -270,7 +318,7 @@ export function ReviewEditPage() {
       <PageSection title={tr("媒体（排序 / 移除，原稿不会被删除）")}>
         <div className="stack">
           {order.map((index, position) => {
-            const attachment = media.find((m) => m.index === index) || media[position];
+            const attachment = media.find((m) => m.index === index);
             if (!attachment) return null;
             const isRemoved = removed.includes(index);
             return (
@@ -337,20 +385,21 @@ export function ReviewEditPage() {
             size="l"
             stretched
             loading={publish.isPending}
-            disabled={active.status !== 'finalized'}
+            disabled={busy || !reviewOpen || active.status !== 'finalized'}
             data-testid="publish-revision"
-            onClick={() => void publish.mutateAsync()}
+            onClick={() => publish.mutate()}
           >
             {tr("发布此版本")}</Button>
         }
         secondary={
           <>
             <Button size="m" mode="outline" loading={save.isPending} disabled={!editable}
-              data-testid="save-draft" onClick={() => void save.mutateAsync()}>{tr("保存草稿")}</Button>
-            <Button size="m" mode="bezeled" data-testid="preview" onClick={() => void runPreview()}>
+              data-testid="save-draft" onClick={() => save.mutate()}>{tr("保存草稿")}</Button>
+            <Button size="m" mode="bezeled" data-testid="preview" loading={previewRevision.isPending}
+              disabled={busy || baseVersion === null} onClick={() => previewRevision.mutate()}>
               {tr("预览")}</Button>
             <Button size="m" mode="bezeled" loading={finalize.isPending} disabled={!editable}
-              data-testid="finalize" onClick={() => void finalize.mutateAsync()}>
+              data-testid="finalize" onClick={() => finalize.mutate()}>
               {tr("定稿")}</Button>
           </>
         }
