@@ -1,5 +1,20 @@
 # 工程状态（TelePost）
 
+## 2026-11-29 Mini App 投稿历史与审核端
+
+- [#404](https://github.com/redtidev1918/TelePost/pull/404) 同时修复直发稿件的归属查询，以及审核端的附件计数、刷新和编辑定稿。该 PR 叠在 #403 上；GitHub 与 VPS Gitea 已同步 `04c42a5`。
+- 本地 Python 1691 项通过、2 项跳过，Mini App 100 项测试与 29 项浏览器测试通过。GitHub 14 项适用检查通过。
+- Fly 手动部署 `2.85.0+miniapp.04c42a5`，双 Bot 就绪，HTTP 冒烟 4/4，机内 doctor 24/24，线上 Mini App 静态资源已核对。Telegram 用户登录后的历史显示和审核操作仍待验收。回滚点为 `2.85.0+pr403.8f32f9d`；镜像摘要记在部署仓的生产状态记录。
+
+## 2026-11-29 私聊附件投稿（2.85.0）
+
+- 功能 [#399](https://github.com/redtidev1918/TelePost/pull/399) 与发版 [#400](https://github.com/redtidev1918/TelePost/pull/400) 均在适用 CI 通过后合并。本地全量 1684 项通过、2 项跳过。
+- 私聊发送或转发附件即可建稿。预览只要求附件和标签，简介取草稿中首个可用说明，说明中的 Telegram 标签合并去重。使用与验证入口见 [聊天投稿状态机](../docs/internals/submission-flow.md)。
+- [v2.85.0](https://github.com/redtidev1918/TelePost/releases/tag/v2.85.0) 的 8 个 GitHub 产物齐全，[PyPI](https://pypi.org/project/telepost-bot/2.85.0/) 回读 HTTP 200。
+- [Fly 部署](https://github.com/redtidev1918/TelePost/actions/runs/46180723364) VERIFIED。生产 `/health` = 2.85.0 / `d3de8a03437d`，双 Bot 就绪，两路 inbox 的 pending 和 dead_24h 均为 0，HTTP 冒烟 4/4。回滚点为 `ghcr.io/redtidev1918/telepost:2.84.15` / `9591b5f52c8b`。
+- [父发行任务](https://github.com/redtidev1918/TelePost/actions/runs/46179163173) 在读取 Fly 子任务状态时收到 HTTP 404，汇总判失败。Fly 子任务及线上版本均已独立回读确认。
+- 真实 Telegram 私聊验收等待测试账号登录。机内 doctor 和 Fly 日志需要 Fly 登录，本机 Fly CLI 暂无会话。
+
 ## 2026-11-05（晚）频道入口 + 审核状态同步（2.84.14 已发行部署）
 
 - DONE：用户验收 2.84.13 后反馈「打开来源仍跳 Pixiv、有的稿没有、审核页无频道入口、
