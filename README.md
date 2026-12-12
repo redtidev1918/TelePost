@@ -2,7 +2,7 @@
 
 **语言 / Language:** 中文 · [English](https://github.com/redtidev1918/TelePost/blob/main/README.en.md)
 
-TelePost 是一个自托管的 Telegram 频道投稿 Bot。读者可以私聊 Bot 或用 Mini App 投稿，脚本也可以通过 HTTP API 交稿。需要审核的稿件会进入独立审核群，管理员可以改文案、批准或拒绝。API 投稿必须经人工批准才会发到频道。
+TelePost 是一个自托管的 Telegram 频道投稿 Bot。读者可以私聊 Bot 或用 Mini App 投稿，脚本也可以通过 HTTP API 交稿。需要审核的稿件会进入独立审核群，管理员可以改文案、批准或拒绝。
 
 [![Release](https://img.shields.io/github/v/release/redtidev1918/TelePost)](https://github.com/redtidev1918/TelePost/releases/latest) [![PyPI](https://img.shields.io/pypi/v/telepost-bot.svg)](https://pypi.org/project/telepost-bot/) [![Python](https://img.shields.io/badge/python-3.10%2B-blue.svg)](https://www.python.org/) [![License](https://img.shields.io/badge/license-MIT-blue.svg)](https://github.com/redtidev1918/TelePost/blob/main/LICENSE) [![Documentation](https://img.shields.io/badge/docs-redtidev1918.github.io-6366f1)](https://redtidev1918.github.io/TelePost/)
 
@@ -24,7 +24,7 @@ TelePost 是一个自托管的 Telegram 频道投稿 Bot。读者可以私聊 Bo
 | --- | --- |
 | Bot 私聊 | 确认后直接发布；`CHAT_REVIEW_REQUIRED=true` 时先审核 |
 | Mini App | 默认先审核；由 `MINIAPP_REVIEW_REQUIRED` 单独控制 |
-| HTTP API | 固定先提交审核，必须人工批准 |
+| 脚本使用 API 服务令牌投稿 | 提交到审核群 |
 
 默认配置需要独立审核群（`REVIEW_CHAT_ID`），且不能与发布频道相同。
 如需私聊投稿也先审核，设置 `CHAT_REVIEW_REQUIRED=true`；Mini App 的审核行为由
@@ -82,7 +82,7 @@ curl 'https://telepost.example.com/api/v1/submissions' \
   -F 'idempotency_key=events:meetup-001'
 ```
 
-成功后会新增一条待审稿件，不会发到频道。**同一份稿件重试时沿用同一个 `idempotency_key`**，避免重复进入审核队列。多 Bot 路径、返回值及错误见 [HTTP API](docs/API.md)。
+本例使用服务令牌，成功后稿件进入审核队列。**同一份稿件重试时沿用同一个 `idempotency_key`**，避免重复进入审核队列。多 Bot 路径、返回值及错误见 [HTTP API](docs/API.md)。
 
 ## 主要功能
 
@@ -123,8 +123,6 @@ Webhook 部署、Fly.io、运维手册与性能容量等文档见[文档站](htt
 - [PixivFlow](https://github.com/redtidev1918/PixivFlow)：按条件检索和收集 Pixiv 作品，提交至 TelePost 审核发布。
 - [TelePress](https://github.com/redtidev1918/TelePress)：为 TXT 小说生成在线阅读页面；库随 TelePost 一并安装，启用在线阅读需另行配置。
 - [pixivflow-telepost-deploy](https://github.com/redtidev1918/pixivflow-telepost-deploy)：在独立服务中部署 PixivFlow 与 TelePost 的指南和工具。
-
-TelePost 可以独立使用，无需部署 PixivFlow 或整套生态。
 
 ## 许可证
 

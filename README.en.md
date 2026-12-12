@@ -2,7 +2,7 @@
 
 **Language / 语言:** [中文](https://github.com/redtidev1918/TelePost/blob/main/README.md) · English
 
-TelePost is a self-hosted submission bot for Telegram channels. Readers can submit in a private chat with the bot or through its Mini App. Scripts can submit over HTTP. Moderators can edit, approve or reject submissions in a separate review group. API submissions are never published without human approval.
+TelePost is a self-hosted submission bot for Telegram channels. Readers can submit in a private chat with the bot or through its Mini App. Scripts can submit over HTTP. Moderators can edit, approve or reject submissions in a separate review group.
 
 [![Release](https://img.shields.io/github/v/release/redtidev1918/TelePost)](https://github.com/redtidev1918/TelePost/releases/latest) [![PyPI](https://img.shields.io/pypi/v/telepost-bot.svg)](https://pypi.org/project/telepost-bot/) [![Python](https://img.shields.io/badge/python-3.10%2B-blue.svg)](https://www.python.org/) [![License](https://img.shields.io/badge/license-MIT-blue.svg)](https://github.com/redtidev1918/TelePost/blob/main/LICENSE) [![Documentation](https://img.shields.io/badge/docs-redtidev1918.github.io-6366f1)](https://redtidev1918.github.io/TelePost/#/en/)
 
@@ -25,7 +25,7 @@ through review depends on the entry point:
 | --- | --- |
 | Bot private chat | Published after the reader confirms; `CHAT_REVIEW_REQUIRED=true` requires review |
 | Mini App | Review by default; controlled separately by `MINIAPP_REVIEW_REQUIRED` |
-| HTTP API | Always submitted for review; a human must approve |
+| Script using an API service token | Sent to the review group |
 
 The default setup requires a review group (`REVIEW_CHAT_ID`) separate from the publishing channel.
 To review private-chat submissions too, set `CHAT_REVIEW_REQUIRED=true`; the Mini App is controlled
@@ -90,7 +90,7 @@ curl 'https://telepost.example.com/api/v1/submissions' \
   -F 'idempotency_key=events:meetup-001'
 ```
 
-A successful request creates a pending submission, not a channel post. **Reuse the same `idempotency_key` when retrying the same submission** so it isn't added to the review queue twice. See the [HTTP API guide](docs/en/API.md) for multi-bot paths, responses and errors.
+This request uses a service token and creates a pending submission for review. **Reuse the same `idempotency_key` when retrying the same submission** so it isn't added to the review queue twice. See the [HTTP API guide](docs/en/API.md) for multi-bot paths, responses and errors.
 
 ## What it does
 
@@ -134,8 +134,6 @@ Webhook deployment, Fly.io, operations and performance guides are on the
 - [TelePress](https://github.com/redtidev1918/TelePress): generate online reading pages for TXT novels; the library ships with TelePost, and online reading must be enabled separately.
 - [pixivflow-telepost-deploy](https://github.com/redtidev1918/pixivflow-telepost-deploy): guides and
   tools for deploying PixivFlow and TelePost as separate services.
-
-TelePost works independently; deploying PixivFlow or the full ecosystem is optional.
 
 ## License
 
