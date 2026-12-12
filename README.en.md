@@ -2,26 +2,11 @@
 
 **Language / 语言:** [中文](https://github.com/redtidev1918/TelePost/blob/main/README.md) · English
 
-TelePost is an open-source, self-hosted submission and moderation bot for Telegram channels.
-It accepts submissions through private chat, a Mini App and an HTTP API. Users can upload, preview
-and edit content; administrators can review pending submissions and publish them to a channel.
+TelePost is a self-hosted submission bot for Telegram channels. Readers can submit in a private chat with the bot or through its Mini App. Scripts can submit over HTTP. Moderators can edit, approve or reject submissions in a separate review group. API submissions are never published without human approval.
 
 [![Release](https://img.shields.io/github/v/release/redtidev1918/TelePost)](https://github.com/redtidev1918/TelePost/releases/latest) [![PyPI](https://img.shields.io/pypi/v/telepost-bot.svg)](https://pypi.org/project/telepost-bot/) [![Python](https://img.shields.io/badge/python-3.10%2B-blue.svg)](https://www.python.org/) [![License](https://img.shields.io/badge/license-MIT-blue.svg)](https://github.com/redtidev1918/TelePost/blob/main/LICENSE) [![Documentation](https://img.shields.io/badge/docs-redtidev1918.github.io-6366f1)](https://redtidev1918.github.io/TelePost/#/en/)
 
-[Download](https://github.com/redtidev1918/TelePost/blob/main/docs/en/download.md) · [Install and deploy](https://github.com/redtidev1918/TelePost/blob/main/docs/en/INSTALL.md) · [Documentation](https://redtidev1918.github.io/TelePost/#/en/)
-
-## What it does
-
-| Feature | Description |
-| --- | --- |
-| Submissions | Photos, videos, GIFs, audio, documents and plain text; preview and edit before submitting, with anonymous and spoiler modes. |
-| Review and publishing | Preview, revise, approve or reject submissions in a separate review group, with content masking; optionally connect an AI agent for review suggestions. |
-| Mini App | Optional web interface: users browse, submit and track their work; admins handle the review queue. |
-| Search and rankings | Keyword and tag search, popular content, personal submission history and statistics. |
-| Scheduled posts | Commands such as `/schedule add weekly-hot` publish rankings on a schedule. |
-| Automated submissions | An HTTP API for scripts and other programs, with protection against duplicate submissions on retries. |
-| Restart and recovery | Submission and review state is persisted; pending reviews continue after a restart. |
-| Multiple bots | Run several bots on one machine through a single entry point, each with its own channel, review group, language and data directory. |
+[Set up a submission bot](#first-run) · [Submit from a script](#api-submissions) · [Download](docs/en/download.md) · [Deployment guide](docs/en/INSTALL.md)
 
 ## How it works
 
@@ -91,6 +76,34 @@ See the [Installation guide](https://github.com/redtidev1918/TelePost/blob/main/
    then tap **✅ Publish** (or **✅ Submit for review** when chat review is on).
 
 All commands: [Command reference](https://github.com/redtidev1918/TelePost/blob/main/docs/en/COMMANDS.md).
+
+## API submissions
+
+From the Telegram account configured as `OWNER_ID`, send `/gen_token example` to the bot and store the API token in the `TELEPOST_API_TOKEN` environment variable. This example uses a single bot; replace the server address and filename:
+
+```bash
+curl 'https://telepost.example.com/api/v1/submissions' \
+  -H "Authorization: Bearer $TELEPOST_API_TOKEN" \
+  -F 'files=@event.jpg' \
+  -F 'tags=events' \
+  -F 'title=Community meetup' \
+  -F 'idempotency_key=events:meetup-001'
+```
+
+A successful request creates a pending submission, not a channel post. **Reuse the same `idempotency_key` when retrying the same submission** so it isn't added to the review queue twice. See the [HTTP API guide](docs/en/API.md) for multi-bot paths, responses and errors.
+
+## What it does
+
+| Feature | Description |
+| --- | --- |
+| Submissions | Photos, videos, GIFs, audio, documents and plain text; preview and edit before submitting, with anonymous and spoiler modes. |
+| Review and publishing | Preview, revise, approve or reject submissions in a separate review group, with content masking; optionally connect an AI agent for review suggestions. |
+| Mini App | Optional web interface: users browse, submit and track their work; admins handle the review queue. |
+| Search and rankings | Keyword and tag search, popular content, personal submission history and statistics. |
+| Scheduled posts | Commands such as `/schedule add weekly-hot` publish rankings on a schedule. |
+| Automated submissions | An HTTP API for scripts and other programs, with protection against duplicate submissions on retries. |
+| Restart and recovery | Submission and review state is persisted; pending reviews continue after a restart. |
+| Multiple bots | Run several bots on one machine through a single entry point, each with its own channel, review group, language and data directory. |
 
 ## Optional features
 

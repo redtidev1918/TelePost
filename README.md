@@ -2,25 +2,11 @@
 
 **语言 / Language:** 中文 · [English](https://github.com/redtidev1918/TelePost/blob/main/README.en.md)
 
-TelePost 是开源、自托管的 Telegram 频道投稿与审核 Bot，支持私聊、Mini App 和 HTTP API 投稿。
-用户可上传、预览和编辑内容，管理员可在审核群中处理待审稿件并发布到频道。
+TelePost 是一个自托管的 Telegram 频道投稿 Bot。读者可以私聊 Bot 或用 Mini App 投稿，脚本也可以通过 HTTP API 交稿。需要审核的稿件会进入独立审核群，管理员可以改文案、批准或拒绝。API 投稿必须经人工批准才会发到频道。
 
 [![Release](https://img.shields.io/github/v/release/redtidev1918/TelePost)](https://github.com/redtidev1918/TelePost/releases/latest) [![PyPI](https://img.shields.io/pypi/v/telepost-bot.svg)](https://pypi.org/project/telepost-bot/) [![Python](https://img.shields.io/badge/python-3.10%2B-blue.svg)](https://www.python.org/) [![License](https://img.shields.io/badge/license-MIT-blue.svg)](https://github.com/redtidev1918/TelePost/blob/main/LICENSE) [![Documentation](https://img.shields.io/badge/docs-redtidev1918.github.io-6366f1)](https://redtidev1918.github.io/TelePost/)
 
-[下载](https://github.com/redtidev1918/TelePost/blob/main/docs/download.md) · [安装与部署](https://github.com/redtidev1918/TelePost/blob/main/docs/INSTALL.md) · [完整文档](https://redtidev1918.github.io/TelePost/)
-
-## 主要功能
-
-| 功能 | 说明 |
-| --- | --- |
-| 投稿 | 支持图片、视频、GIF、音频、文档和纯文字，提交前可预览、编辑，支持匿名与剧透。 |
-| 审核与发布 | 在独立审核群中预览、修改、批准或拒绝投稿，支持内容遮罩；可选接入 AI Agent 辅助审核。 |
-| Mini App | 可选网页界面：用户可浏览、投稿和查询状态，管理员可处理审核队列。 |
-| 搜索与热榜 | 关键词与标签搜索、热门内容、个人投稿查询和统计。 |
-| 定时发布 | `/schedule add weekly-hot` 等命令按计划发布热榜内容。 |
-| 自动化投稿 | 提供 HTTP API，供脚本和其他程序提交稿件，支持重复请求保护。 |
-| 重启与恢复 | 投稿和审核状态持久保存，服务重启后可继续处理未完成的审核。 |
-| 多 Bot | 通过统一入口在同一台机器运行多个 Bot，各自使用独立的频道、审核群、语言和数据目录。 |
+[搭一个投稿 Bot](#首次使用) · [让脚本提交待审稿](#api-投稿) · [下载](docs/download.md) · [部署文档](docs/INSTALL.md)
 
 ## 如何工作
 
@@ -82,6 +68,34 @@ TelePost 是开源、自托管的 Telegram 频道投稿与审核 Bot，支持私
    至少一个附件和一个标签即可投稿。检查后点「✅ 确认发布」（开启聊天审核后为「✅ 提交审核」）。
 
 全部命令见[命令参考](https://github.com/redtidev1918/TelePost/blob/main/docs/COMMANDS.md)。
+
+## API 投稿
+
+用配置为 `OWNER_ID` 的 Telegram 账号向 Bot 发送 `/gen_token example`，把生成的 API Token 存到环境变量 `TELEPOST_API_TOKEN`。下面是单 Bot 示例，把地址和文件名换成自己的：
+
+```bash
+curl 'https://telepost.example.com/api/v1/submissions' \
+  -H "Authorization: Bearer $TELEPOST_API_TOKEN" \
+  -F 'files=@event.jpg' \
+  -F 'tags=events' \
+  -F 'title=Community meetup' \
+  -F 'idempotency_key=events:meetup-001'
+```
+
+成功后会新增一条待审稿件，不会发到频道。**同一份稿件重试时沿用同一个 `idempotency_key`**，避免重复进入审核队列。多 Bot 路径、返回值及错误见 [HTTP API](docs/API.md)。
+
+## 主要功能
+
+| 功能 | 说明 |
+| --- | --- |
+| 投稿 | 支持图片、视频、GIF、音频、文档和纯文字，提交前可预览、编辑，支持匿名与剧透。 |
+| 审核与发布 | 在独立审核群中预览、修改、批准或拒绝投稿，支持内容遮罩；可选接入 AI Agent 辅助审核。 |
+| Mini App | 可选网页界面：用户可浏览、投稿和查询状态，管理员可处理审核队列。 |
+| 搜索与热榜 | 关键词与标签搜索、热门内容、个人投稿查询和统计。 |
+| 定时发布 | `/schedule add weekly-hot` 等命令按计划发布热榜内容。 |
+| 自动化投稿 | 提供 HTTP API，供脚本和其他程序提交稿件，支持重复请求保护。 |
+| 重启与恢复 | 投稿和审核状态持久保存，服务重启后可继续处理未完成的审核。 |
+| 多 Bot | 通过统一入口在同一台机器运行多个 Bot，各自使用独立的频道、审核群、语言和数据目录。 |
 
 ## 可选功能
 
