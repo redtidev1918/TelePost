@@ -2,17 +2,15 @@
 
 **语言 / Language:** 中文 · [English](https://github.com/redtidev1918/TelePost/blob/main/README.en.md)
 
-TelePost 是给 Telegram 频道用的投稿 Bot。读者可以私聊 Bot 或用 Mini App 投稿，脚本也能通过 HTTP API 交稿。管理员在审核群看稿、改稿，决定要不要发到频道。
+TelePost 是一个自托管的 Telegram 投稿机器人。读者可以私聊投稿，管理员可以在审核群改稿、批准或拒绝。
 
-[![Release](https://img.shields.io/github/v/release/redtidev1918/TelePost)](https://github.com/redtidev1918/TelePost/releases/latest) [![PyPI](https://img.shields.io/pypi/v/telepost-bot.svg)](https://pypi.org/project/telepost-bot/) [![Python](https://img.shields.io/badge/python-3.10%2B-blue.svg)](https://www.python.org/) [![License](https://img.shields.io/badge/license-MIT-blue.svg)](https://github.com/redtidev1918/TelePost/blob/main/LICENSE) [![Documentation](https://img.shields.io/badge/docs-redtidev1918.github.io-6366f1)](https://redtidev1918.github.io/TelePost/)
+[![Release](https://img.shields.io/github/v/release/redtidev1918/TelePost)](https://github.com/redtidev1918/TelePost/releases/latest) [![PyPI](https://img.shields.io/pypi/v/telepost-bot.svg)](https://pypi.org/project/telepost-bot/) [![License](https://img.shields.io/badge/license-MIT-blue.svg)](https://github.com/redtidev1918/TelePost/blob/main/LICENSE)
 
 [配置私聊投稿](#首次使用) · [Mini App](docs/MINIAPP.md) · [让脚本提交待审稿](#api-投稿) · [下载](docs/download.md) · [部署文档](docs/INSTALL.md)
 
 ## 如何工作
 
-最简单的用法是让读者把图片、视频或文件直接私聊发给 Bot。用 Polling 模式部署，不需要公网域名。想让读者在 Telegram 里填表、浏览和查询投稿进度，可以另外开启 Mini App。
-
-读者提交前可以预览和修改稿件。是否先审再发，取决于投稿来源：
+把图片、视频或文件发给 Bot，预览后提交。也可以在 Mini App 里投稿、查进度，或通过 HTTP API 从脚本交稿。不同入口的审核规则如下：
 
 | 投稿来源 | 审核规则 |
 | --- | --- |
@@ -31,7 +29,7 @@ TelePost 是给 Telegram 频道用的投稿 Bot。读者可以私聊 Bot 或用 
 
 ## 下载与安装
 
-需要一台能持续运行并访问 Telegram 的电脑或服务器。部署 Mini App 时还需要 Webhook 模式和公网 HTTPS。
+需要一台能持续运行并访问 Telegram 的电脑或服务器。只用私聊 Bot 时，可以用 Polling，不需要域名。Mini App 需要 Webhook 和公网 HTTPS。
 
 选择一种安装方式：
 
