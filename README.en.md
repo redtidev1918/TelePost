@@ -2,17 +2,15 @@
 
 **Language / 语言:** [中文](https://github.com/redtidev1918/TelePost/blob/main/README.md) · English
 
-TelePost is a self-hosted submission bot for Telegram channels. Readers can submit in the bot chat or Mini App, and scripts can send submissions over HTTP. Moderators can review and edit drafts in a separate Telegram group before publishing.
+TelePost is a self-hosted submission bot for Telegram channels. Readers can send posts in a private chat, and moderators can edit, approve, or reject them in a review group.
 
-[![Release](https://img.shields.io/github/v/release/redtidev1918/TelePost)](https://github.com/redtidev1918/TelePost/releases/latest) [![PyPI](https://img.shields.io/pypi/v/telepost-bot.svg)](https://pypi.org/project/telepost-bot/) [![Python](https://img.shields.io/badge/python-3.10%2B-blue.svg)](https://www.python.org/) [![License](https://img.shields.io/badge/license-MIT-blue.svg)](https://github.com/redtidev1918/TelePost/blob/main/LICENSE) [![Documentation](https://img.shields.io/badge/docs-redtidev1918.github.io-6366f1)](https://redtidev1918.github.io/TelePost/#/en/)
+[![Release](https://img.shields.io/github/v/release/redtidev1918/TelePost)](https://github.com/redtidev1918/TelePost/releases/latest) [![PyPI](https://img.shields.io/pypi/v/telepost-bot.svg)](https://pypi.org/project/telepost-bot/) [![License](https://img.shields.io/badge/license-MIT-blue.svg)](https://github.com/redtidev1918/TelePost/blob/main/LICENSE)
 
 [Set up private-chat submissions](#first-run) · [Mini App guide (Chinese)](docs/MINIAPP.md) · [Submit from a script](#api-submissions) · [Download](docs/en/download.md) · [Deployment guide](docs/en/INSTALL.md)
 
 ## How it works
 
-For a basic setup, readers send a photo, video, or file directly to the bot in a private chat. Polling works without a public domain. If you want people to submit from a form and track their submissions inside Telegram, offer the optional Mini App.
-
-Readers can preview and edit their drafts before submitting. Review rules depend on where the submission comes from:
+Send a photo, video, or file to the bot and preview it before submitting. You can also submit and check progress in the Mini App, or submit from a script over HTTP. Review rules depend on the submission source:
 
 | Submission source | Review rules |
 | --- | --- |
@@ -33,7 +31,7 @@ More settings are in
 
 ## Download and install
 
-Use a computer or server that can remain running and access Telegram. The Mini App requires Webhook mode and public HTTPS.
+Use a computer or server that can stay online and reach Telegram. A private-chat bot can use polling without a domain. The Mini App needs webhook mode and public HTTPS.
 
 Choose one installation method:
 
