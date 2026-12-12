@@ -6,16 +6,9 @@ TelePost is a self-hosted submission bot for Telegram channels. Readers can subm
 
 [![Release](https://img.shields.io/github/v/release/redtidev1918/TelePost)](https://github.com/redtidev1918/TelePost/releases/latest) [![PyPI](https://img.shields.io/pypi/v/telepost-bot.svg)](https://pypi.org/project/telepost-bot/) [![Python](https://img.shields.io/badge/python-3.10%2B-blue.svg)](https://www.python.org/) [![License](https://img.shields.io/badge/license-MIT-blue.svg)](https://github.com/redtidev1918/TelePost/blob/main/LICENSE) [![Documentation](https://img.shields.io/badge/docs-redtidev1918.github.io-6366f1)](https://redtidev1918.github.io/TelePost/#/en/)
 
-[Set up private-chat submissions](#first-run) · [Mini App](docs/en/MINIAPP.md) · [Submit from a script](#api-submissions) · [Download](docs/en/download.md) · [Deployment guide](docs/en/INSTALL.md)
+[Set up private-chat submissions](#first-run) · [Mini App guide (Chinese)](docs/MINIAPP.md) · [Submit from a script](#api-submissions) · [Download](docs/en/download.md) · [Deployment guide](docs/en/INSTALL.md)
 
 ## How it works
-
-<details>
-<summary>View the bot interface</summary>
-
-![Bot private-chat main menu](https://raw.githubusercontent.com/redtidev1918/TelePost/main/docs/assets/screenshots/bot-menu.jpg)
-
-</details>
 
 For a basic setup, readers send a photo, video, or file directly to the bot in a private chat. Polling works without a public domain. If you want people to submit from a form and track their submissions inside Telegram, offer the optional Mini App.
 
@@ -28,13 +21,19 @@ Readers can preview and edit their drafts before submitting. Review rules depend
 | Script using an API service token | Sent to the review group |
 
 The default setup requires a review group (`REVIEW_CHAT_ID`) separate from the publishing channel.
-To review private-chat submissions too, set `CHAT_REVIEW_REQUIRED=true`; the Mini App is controlled
-separately by `MINIAPP_REVIEW_REQUIRED`. More settings are in
+More settings are in
 [Configuration](https://github.com/redtidev1918/TelePost/blob/main/docs/en/CONFIGURATION.md#review).
+
+<details>
+<summary>View the bot interface</summary>
+
+![Bot private-chat main menu](https://raw.githubusercontent.com/redtidev1918/TelePost/main/docs/assets/screenshots/bot-menu.jpg)
+
+</details>
 
 ## Download and install
 
-Use a computer or server that can remain running and access Telegram. Bot-only use supports Polling without a domain. The Mini App requires Webhook mode and public HTTPS.
+Use a computer or server that can remain running and access Telegram. The Mini App requires Webhook mode and public HTTPS.
 
 Choose one installation method:
 
@@ -96,19 +95,13 @@ This command sends the submission to the review group. If a request times out, r
 
 | Feature | Description |
 | --- | --- |
-| Submissions | Photos, videos, GIFs, audio, documents and plain text; preview and edit before submitting, with anonymous and spoiler modes. |
-| Review and publishing | Preview, revise, approve or reject submissions in a separate review group, with content masking; optionally connect an AI agent for review suggestions. |
-| Mini App | Optional web interface: users browse, submit and track their work; admins handle the review queue. |
 | Search and rankings | Keyword and tag search, popular content, personal submission history and statistics. |
 | Scheduled posts | Commands such as `/schedule add weekly-hot` publish rankings on a schedule. |
-| Automated submissions | An HTTP API for scripts and other programs, with protection against duplicate submissions on retries. |
 | Restart and recovery | Submission and review state is persisted; pending reviews continue after a restart. |
 | Multiple bots | Run several bots on one machine through a single entry point, each with its own channel, review group, language and data directory. |
 
 ## Optional features
 
-- [Mini App](https://github.com/redtidev1918/TelePost/blob/main/docs/MINIAPP.md) (Chinese): submit, track and review content inside Telegram. Requires an HTTPS address and a session secret.
-- [HTTP API](https://github.com/redtidev1918/TelePost/blob/main/docs/en/API.md): accept submissions from scripts and services, with idempotent submissions to prevent duplicates on retries.
 - [AI-assisted review (MCP)](https://github.com/redtidev1918/TelePost/blob/main/docs/MCP_REVIEW.md) (Chinese): connect an external AI agent through MCP to inspect submissions and suggest decisions. Read-only mode is recommended; with write access enabled, the program does not enforce additional human confirmation.
 - [Online reading](https://github.com/redtidev1918/TelePost/blob/main/docs/en/CONFIGURATION.md): optionally enable TelePress to generate Telegraph reading pages for TXT novels.
 
@@ -119,7 +112,7 @@ Documentation site: <https://redtidev1918.github.io/TelePost/#/en/>
 - Install, upgrade, remove: [Install and deploy](https://github.com/redtidev1918/TelePost/blob/main/docs/en/INSTALL.md)
 - Settings, review defaults, multiple bots: [Configuration](https://github.com/redtidev1918/TelePost/blob/main/docs/en/CONFIGURATION.md)
 - Commands and required permissions: [Command reference](https://github.com/redtidev1918/TelePost/blob/main/docs/en/COMMANDS.md)
-- Web submission and review UI: [Telegram Mini App](https://github.com/redtidev1918/TelePost/blob/main/docs/MINIAPP.md) (Chinese)
+- Web submission and review UI: [Telegram Mini App](docs/MINIAPP.md) (Chinese)
 - Scripts and automated submissions: [HTTP API](https://github.com/redtidev1918/TelePost/blob/main/docs/en/API.md)
 - Common runtime problems: [Troubleshooting](https://github.com/redtidev1918/TelePost/blob/main/docs/TROUBLESHOOTING.md) (Chinese)
 - Local development, testing and contributing: [Contributing](https://github.com/redtidev1918/TelePost/blob/main/CONTRIBUTING.md) (Chinese)

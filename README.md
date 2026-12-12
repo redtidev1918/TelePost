@@ -10,13 +10,6 @@ TelePost 是给 Telegram 频道用的投稿 Bot。读者可以私聊 Bot 或用 
 
 ## 如何工作
 
-<details>
-<summary>查看 Bot 界面</summary>
-
-![Bot 私聊主菜单](https://raw.githubusercontent.com/redtidev1918/TelePost/main/docs/assets/screenshots/bot-menu.jpg)
-
-</details>
-
 最简单的用法是让读者把图片、视频或文件直接私聊发给 Bot。用 Polling 模式部署，不需要公网域名。想让读者在 Telegram 里填表、浏览和查询投稿进度，可以另外开启 Mini App。
 
 读者提交前可以预览和修改稿件。是否先审再发，取决于投稿来源：
@@ -27,13 +20,18 @@ TelePost 是给 Telegram 频道用的投稿 Bot。读者可以私聊 Bot 或用 
 | Mini App | 默认先审核；由 `MINIAPP_REVIEW_REQUIRED` 单独控制 |
 | 脚本使用 API 服务令牌投稿 | 提交到审核群 |
 
-默认配置需要独立审核群（`REVIEW_CHAT_ID`），且不能与发布频道相同。
-如需私聊投稿也先审核，设置 `CHAT_REVIEW_REQUIRED=true`；Mini App 的审核行为由
-`MINIAPP_REVIEW_REQUIRED` 单独控制。更多设置见[配置参考](https://github.com/redtidev1918/TelePost/blob/main/docs/CONFIGURATION.md#审核)。
+默认配置使用独立审核群（`REVIEW_CHAT_ID`），不能与发布频道相同。更多设置见 [配置参考](https://github.com/redtidev1918/TelePost/blob/main/docs/CONFIGURATION.md#审核)。
+
+<details>
+<summary>查看 Bot 界面</summary>
+
+![Bot 私聊主菜单](https://raw.githubusercontent.com/redtidev1918/TelePost/main/docs/assets/screenshots/bot-menu.jpg)
+
+</details>
 
 ## 下载与安装
 
-需要一台可持续运行且能访问 Telegram 的电脑或服务器。仅使用 Bot 时可选 Polling 模式，无需域名；Mini App 需要 Webhook 模式和公网 HTTPS。
+需要一台能持续运行并访问 Telegram 的电脑或服务器。部署 Mini App 时还需要 Webhook 模式和公网 HTTPS。
 
 选择一种安装方式：
 
@@ -89,19 +87,13 @@ curl 'https://telepost.example.com/api/v1/submissions' \
 
 | 功能 | 说明 |
 | --- | --- |
-| 投稿 | 支持图片、视频、GIF、音频、文档和纯文字，提交前可预览、编辑，支持匿名与剧透。 |
-| 审核与发布 | 在独立审核群中预览、修改、批准或拒绝投稿，支持内容遮罩；可选接入 AI Agent 辅助审核。 |
-| Mini App | 可选网页界面：用户可浏览、投稿和查询状态，管理员可处理审核队列。 |
 | 搜索与热榜 | 关键词与标签搜索、热门内容、个人投稿查询和统计。 |
 | 定时发布 | `/schedule add weekly-hot` 等命令按计划发布热榜内容。 |
-| 自动化投稿 | 提供 HTTP API，供脚本和其他程序提交稿件，支持重复请求保护。 |
 | 重启与恢复 | 投稿和审核状态持久保存，服务重启后可继续处理未完成的审核。 |
 | 多 Bot | 通过统一入口在同一台机器运行多个 Bot，各自使用独立的频道、审核群、语言和数据目录。 |
 
 ## 可选功能
 
-- [Mini App](https://github.com/redtidev1918/TelePost/blob/main/docs/MINIAPP.md)：在 Telegram 内完成网页投稿、进度查询和审核；需配置 HTTPS 地址及登录密钥。
-- [HTTP API](https://github.com/redtidev1918/TelePost/blob/main/docs/API.md)：供脚本和其他程序投稿，支持幂等提交，避免重试产生重复稿件。
 - [AI 辅助审核（MCP）](https://github.com/redtidev1918/TelePost/blob/main/docs/MCP_REVIEW.md)：通过 MCP 连接外部 AI Agent 查看稿件、提供建议。建议使用只读模式；开启写入权限后，程序不强制要求额外的人工确认。
 - [在线阅读](https://github.com/redtidev1918/TelePost/blob/main/docs/CONFIGURATION.md)：可选启用 TelePress，为 TXT 小说生成 Telegraph 阅读页。
 
