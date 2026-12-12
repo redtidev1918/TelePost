@@ -6,7 +6,7 @@ TelePost 是给 Telegram 频道用的投稿 Bot。读者可以私聊 Bot 或用 
 
 [![Release](https://img.shields.io/github/v/release/redtidev1918/TelePost)](https://github.com/redtidev1918/TelePost/releases/latest) [![PyPI](https://img.shields.io/pypi/v/telepost-bot.svg)](https://pypi.org/project/telepost-bot/) [![Python](https://img.shields.io/badge/python-3.10%2B-blue.svg)](https://www.python.org/) [![License](https://img.shields.io/badge/license-MIT-blue.svg)](https://github.com/redtidev1918/TelePost/blob/main/LICENSE) [![Documentation](https://img.shields.io/badge/docs-redtidev1918.github.io-6366f1)](https://redtidev1918.github.io/TelePost/)
 
-[首次部署](#首次使用) · [让脚本提交待审稿](#api-投稿) · [下载](docs/download.md) · [部署文档](docs/INSTALL.md)
+[配置私聊投稿](#首次使用) · [Mini App](docs/MINIAPP.md) · [让脚本提交待审稿](#api-投稿) · [下载](docs/download.md) · [部署文档](docs/INSTALL.md)
 
 ## 如何工作
 
@@ -16,6 +16,8 @@ TelePost 是给 Telegram 频道用的投稿 Bot。读者可以私聊 Bot 或用 
 ![Bot 私聊主菜单](https://raw.githubusercontent.com/redtidev1918/TelePost/main/docs/assets/screenshots/bot-menu.jpg)
 
 </details>
+
+最简单的用法是让读者把图片、视频或文件直接私聊发给 Bot。用 Polling 模式部署，不需要公网域名。想让读者在 Telegram 里填表、浏览和查询投稿进度，可以另外开启 Mini App。
 
 读者提交前可以预览和修改稿件。是否先审再发，取决于投稿来源：
 

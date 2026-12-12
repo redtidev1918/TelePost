@@ -6,7 +6,7 @@ TelePost is a self-hosted submission bot for Telegram channels. Readers can subm
 
 [![Release](https://img.shields.io/github/v/release/redtidev1918/TelePost)](https://github.com/redtidev1918/TelePost/releases/latest) [![PyPI](https://img.shields.io/pypi/v/telepost-bot.svg)](https://pypi.org/project/telepost-bot/) [![Python](https://img.shields.io/badge/python-3.10%2B-blue.svg)](https://www.python.org/) [![License](https://img.shields.io/badge/license-MIT-blue.svg)](https://github.com/redtidev1918/TelePost/blob/main/LICENSE) [![Documentation](https://img.shields.io/badge/docs-redtidev1918.github.io-6366f1)](https://redtidev1918.github.io/TelePost/#/en/)
 
-[Set up TelePost](#first-run) · [Submit from a script](#api-submissions) · [Download](docs/en/download.md) · [Deployment guide](docs/en/INSTALL.md)
+[Set up private-chat submissions](#first-run) · [Mini App](docs/en/MINIAPP.md) · [Submit from a script](#api-submissions) · [Download](docs/en/download.md) · [Deployment guide](docs/en/INSTALL.md)
 
 ## How it works
 
@@ -16,6 +16,8 @@ TelePost is a self-hosted submission bot for Telegram channels. Readers can subm
 ![Bot private-chat main menu](https://raw.githubusercontent.com/redtidev1918/TelePost/main/docs/assets/screenshots/bot-menu.jpg)
 
 </details>
+
+For a basic setup, readers send a photo, video, or file directly to the bot in a private chat. Polling works without a public domain. If you want people to submit from a form and track their submissions inside Telegram, offer the optional Mini App.
 
 Readers can preview and edit their drafts before submitting. Review rules depend on where the submission comes from:
 
