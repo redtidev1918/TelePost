@@ -2,11 +2,11 @@
 
 **语言 / Language:** 中文 · [English](https://github.com/redtidev1918/TelePost/blob/main/README.en.md)
 
-TelePost 是一个自托管的 Telegram 频道投稿 Bot。读者可以私聊 Bot 或用 Mini App 投稿，脚本也可以通过 HTTP API 交稿。需要审核的稿件会进入独立审核群，管理员可以改文案、批准或拒绝。
+TelePost 是给 Telegram 频道用的投稿 Bot。读者可以私聊 Bot 或用 Mini App 投稿，脚本也能通过 HTTP API 交稿。管理员在审核群看稿、改稿，决定要不要发到频道。
 
 [![Release](https://img.shields.io/github/v/release/redtidev1918/TelePost)](https://github.com/redtidev1918/TelePost/releases/latest) [![PyPI](https://img.shields.io/pypi/v/telepost-bot.svg)](https://pypi.org/project/telepost-bot/) [![Python](https://img.shields.io/badge/python-3.10%2B-blue.svg)](https://www.python.org/) [![License](https://img.shields.io/badge/license-MIT-blue.svg)](https://github.com/redtidev1918/TelePost/blob/main/LICENSE) [![Documentation](https://img.shields.io/badge/docs-redtidev1918.github.io-6366f1)](https://redtidev1918.github.io/TelePost/)
 
-[搭一个投稿 Bot](#首次使用) · [让脚本提交待审稿](#api-投稿) · [下载](docs/download.md) · [部署文档](docs/INSTALL.md)
+[首次部署](#首次使用) · [让脚本提交待审稿](#api-投稿) · [下载](docs/download.md) · [部署文档](docs/INSTALL.md)
 
 ## 如何工作
 
@@ -17,10 +17,9 @@ TelePost 是一个自托管的 Telegram 频道投稿 Bot。读者可以私聊 Bo
 
 </details>
 
-用户在 Bot 私聊或 Mini App 上传内容，在预览中确认标签、标题、简介、链接及匿名、剧透设置后提交。
-是否进入审核由投稿入口决定：
+读者提交前可以预览和修改稿件。是否先审再发，取决于投稿来源：
 
-| 投稿入口 | 默认行为 |
+| 投稿来源 | 审核规则 |
 | --- | --- |
 | Bot 私聊 | 确认后直接发布；`CHAT_REVIEW_REQUIRED=true` 时先审核 |
 | Mini App | 默认先审核；由 `MINIAPP_REVIEW_REQUIRED` 单独控制 |
@@ -82,7 +81,7 @@ curl 'https://telepost.example.com/api/v1/submissions' \
   -F 'idempotency_key=events:meetup-001'
 ```
 
-本例使用服务令牌，成功后稿件进入审核队列。**同一份稿件重试时沿用同一个 `idempotency_key`**，避免重复进入审核队列。多 Bot 路径、返回值及错误见 [HTTP API](docs/API.md)。
+这条命令会把稿件送到审核群。请求超时后如果要重试，沿用同一个 `idempotency_key`，避免重复建稿。多 Bot 路径、返回值及错误见 [HTTP API](docs/API.md)。
 
 ## 主要功能
 

@@ -2,11 +2,11 @@
 
 **Language / 语言:** [中文](https://github.com/redtidev1918/TelePost/blob/main/README.md) · English
 
-TelePost is a self-hosted submission bot for Telegram channels. Readers can submit in a private chat with the bot or through its Mini App. Scripts can submit over HTTP. Moderators can edit, approve or reject submissions in a separate review group.
+TelePost is a self-hosted submission bot for Telegram channels. Readers can submit in the bot chat or Mini App, and scripts can send submissions over HTTP. Moderators can review and edit drafts in a separate Telegram group before publishing.
 
 [![Release](https://img.shields.io/github/v/release/redtidev1918/TelePost)](https://github.com/redtidev1918/TelePost/releases/latest) [![PyPI](https://img.shields.io/pypi/v/telepost-bot.svg)](https://pypi.org/project/telepost-bot/) [![Python](https://img.shields.io/badge/python-3.10%2B-blue.svg)](https://www.python.org/) [![License](https://img.shields.io/badge/license-MIT-blue.svg)](https://github.com/redtidev1918/TelePost/blob/main/LICENSE) [![Documentation](https://img.shields.io/badge/docs-redtidev1918.github.io-6366f1)](https://redtidev1918.github.io/TelePost/#/en/)
 
-[Set up a submission bot](#first-run) · [Submit from a script](#api-submissions) · [Download](docs/en/download.md) · [Deployment guide](docs/en/INSTALL.md)
+[Set up TelePost](#first-run) · [Submit from a script](#api-submissions) · [Download](docs/en/download.md) · [Deployment guide](docs/en/INSTALL.md)
 
 ## How it works
 
@@ -17,11 +17,9 @@ TelePost is a self-hosted submission bot for Telegram channels. Readers can subm
 
 </details>
 
-A reader uploads content in the bot's private chat or the Mini App, then confirms tags, title, note,
-link and the anonymous and spoiler settings in the preview before submitting. Whether it goes
-through review depends on the entry point:
+Readers can preview and edit their drafts before submitting. Review rules depend on where the submission comes from:
 
-| Entry point | Default |
+| Submission source | Review rules |
 | --- | --- |
 | Bot private chat | Published after the reader confirms; `CHAT_REVIEW_REQUIRED=true` requires review |
 | Mini App | Review by default; controlled separately by `MINIAPP_REVIEW_REQUIRED` |
@@ -90,7 +88,7 @@ curl 'https://telepost.example.com/api/v1/submissions' \
   -F 'idempotency_key=events:meetup-001'
 ```
 
-This request uses a service token and creates a pending submission for review. **Reuse the same `idempotency_key` when retrying the same submission** so it isn't added to the review queue twice. See the [HTTP API guide](docs/en/API.md) for multi-bot paths, responses and errors.
+This command sends the submission to the review group. If a request times out, retry with the same `idempotency_key` to avoid creating a duplicate. See the [HTTP API guide](docs/en/API.md) for multi-bot paths, responses and errors.
 
 ## What it does
 
