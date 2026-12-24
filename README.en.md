@@ -123,8 +123,6 @@ Webhook deployment, Fly.io, operations and performance guides are on the
 - [PixivFlow](https://github.com/redtidev1918/PixivFlow): find and collect Pixiv works matching your
   filters, then send them to TelePost for review and publishing.
 - [TelePress](https://github.com/redtidev1918/TelePress): generate online reading pages for TXT novels; the library ships with TelePost, and online reading must be enabled separately.
-- [pixivflow-telepost-deploy](https://github.com/redtidev1918/pixivflow-telepost-deploy): guides and
-  tools for deploying PixivFlow and TelePost as separate services.
 
 ## License
 

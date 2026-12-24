@@ -1,8 +1,6 @@
 # Fly.io 部署
 
-本页介绍 TelePost 在 Fly.io 上的部署；
-PixivFlow + TelePost 的组合拓扑、调度和成本优化由
-[pixivflow-telepost-deploy](https://github.com/redtidev1918/pixivflow-telepost-deploy) 维护。
+本页介绍 TelePost 在 Fly.io 上的独立部署。
 
 ## TelePost 在 Fly.io 上如何运行
 
@@ -209,10 +207,7 @@ Telegram
 选择；预览失败不影响 TXT 发布。TelePress 不持有 Telegram 凭据或投稿审核状态。
 
 TelePost 不依赖 PixivFlow，PixivFlow 也可以投递到其他接收端。需要在 Fly.io 上组合两者时，
-使用部署仓库提供的独立 App、独立卷和凭据边界：
-
-- [选择部署架构](https://github.com/redtidev1918/pixivflow-telepost-deploy/blob/main/docs/getting-started/choose-architecture.md)
-- [Fly.io 平台指南](https://github.com/redtidev1918/pixivflow-telepost-deploy/blob/main/docs/platforms/flyio.md)
+如果同时运行 PixivFlow，请分别配置 Fly App、卷和凭据。
 
 不要把 PixivFlow 进程塞回 TelePost 容器；组合部署的资源、调度器和上游生命周期也不要写进
 TelePost 的产品配置。

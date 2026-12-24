@@ -113,7 +113,6 @@ Webhook 部署、Fly.io、运维手册与性能容量等文档见[文档站](htt
 
 - [PixivFlow](https://github.com/redtidev1918/PixivFlow)：按条件检索和收集 Pixiv 作品，提交至 TelePost 审核发布。
 - [TelePress](https://github.com/redtidev1918/TelePress)：为 TXT 小说生成在线阅读页面；库随 TelePost 一并安装，启用在线阅读需另行配置。
-- [pixivflow-telepost-deploy](https://github.com/redtidev1918/pixivflow-telepost-deploy)：在独立服务中部署 PixivFlow 与 TelePost 的指南和工具。
 
 ## 许可证
 
