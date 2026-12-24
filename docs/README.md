@@ -32,8 +32,7 @@ Bot 私聊默认直接发布；Mini App 默认需要审核，可独立配置；�
 | 处理无响应、上传失败、发布失败 | [故障排查](TROUBLESHOOTING.md) |
 | 评估内存、上传和磁盘容量 | [性能与容量](PERFORMANCE.md) |
 
-TelePost 在 Fly.io 上常驻运行。PixivFlow 等上游采集器使用独立 App 和卷；
-组合部署以 [部署仓库](https://github.com/redtidev1918/pixivflow-telepost-deploy) 为准。
+TelePost 的独立 Fly.io 部署见 [Fly.io 指南](FLYIO_DEPLOYMENT.md)。如接入 PixivFlow 等采集器，请分别管理服务、数据卷和凭据。
 
 ## 开发参考
 

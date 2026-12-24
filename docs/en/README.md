@@ -37,9 +37,7 @@ have English versions; architecture notes and design records are maintained in C
 | Diagnose an unresponsive bot or failed publication | [Troubleshooting](../TROUBLESHOOTING.md) |
 | Assess memory, uploads, and disk capacity | [Performance and capacity](../PERFORMANCE.md) |
 
-TelePost stays running on Fly.io. Collectors such as PixivFlow use separate apps and volumes;
-see the [deployment repository](https://github.com/redtidev1918/pixivflow-telepost-deploy)
-for the combined topology.
+For standalone deployment, see [Fly.io deployment](../FLYIO_DEPLOYMENT.md). If you connect a collector such as PixivFlow, manage each service, volume and credentials separately.
 
 ## Development reference
 

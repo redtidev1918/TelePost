@@ -18,7 +18,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - name: Check telepress pin matches TelePress service
+      - name: Check local TelePress dependency is pinned
         run: python3 scripts/verify_telepress_version_sync.py
 
   preview-compatibility:
