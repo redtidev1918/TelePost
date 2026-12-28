@@ -16,6 +16,8 @@ import json
 import pytest
 from unittest.mock import AsyncMock, MagicMock
 
+from telegram.error import BadRequest, TimedOut
+
 from database import db_manager
 from handlers import review
 from telepost.application.review_queue import QueueCommand, novel_cover_preview_url
@@ -132,6 +134,65 @@ async def test_stage_local_previews_the_cover_url_first(tmp_path):
 
 
 @pytest.mark.asyncio
+@pytest.mark.parametrize("local", [True, False])
+async def test_rejected_optional_cover_keeps_caption_on_actual_document(local, tmp_path):
+    bot = AsyncMock()
+    bot.send_photo.side_effect = BadRequest("Failed to get http url content")
+    bot.send_document.return_value = _document_message(message_id=22, file_id="TXT")
+    stager = _stager(bot)
+    specs = []
+    kwargs = dict(caption="Review draft", spoiler=False, cover_url=COVER_URL, specs=specs)
+
+    if local:
+        novel = tmp_path / "draft.txt"
+        novel.write_text("Example draft", encoding="utf-8")
+        media, documents, ids, _ = await stager.stage_local(
+            [{"kind": "document", "path": str(novel), "filename": "draft.txt"}],
+            **kwargs,
+        )
+    else:
+        media, documents, ids = await stager.stage_file_ids(
+            [], [{"file_id": "TXT", "filename": "draft.txt"}], **kwargs,
+        )
+
+    assert _sent_kinds(bot) == ["send_photo", "send_document"]
+    assert bot.send_document.await_args.kwargs["caption"] == "Review draft"
+    assert "reply_to_message_id" not in bot.send_document.await_args.kwargs
+    assert media == []
+    assert documents == [{"file_id": "TXT", "filename": "draft.txt"}]
+    assert ids == [22]
+    assert [(item["kind"], item["file_id"]) for item in specs] == [("document", "TXT")]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("error", [BadRequest("Chat not found"), TimedOut()])
+async def test_optional_cover_does_not_hide_other_failures(error):
+    bot = AsyncMock()
+    bot.send_photo.side_effect = error
+
+    with pytest.raises(type(error)):
+        await _stager(bot).stage_file_ids(
+            [], [{"file_id": "TXT", "filename": "draft.txt"}],
+            caption="Review draft", spoiler=False, cover_url=COVER_URL,
+        )
+
+    bot.send_document.assert_not_awaited()
+
+
+@pytest.mark.asyncio
+async def test_rejected_cover_cannot_create_an_empty_review():
+    bot = AsyncMock()
+    bot.send_photo.side_effect = BadRequest("Failed to get http url content")
+
+    with pytest.raises(BadRequest):
+        await _stager(bot).stage_file_ids(
+            [], [], caption="Review draft", spoiler=False, cover_url=COVER_URL,
+        )
+
+    bot.send_document.assert_not_awaited()
+
+
+@pytest.mark.asyncio
 async def test_stage_without_a_cover_stays_unchanged():
     bot = AsyncMock()
     bot.send_document.return_value = _document_message(message_id=22, file_id="TXT")
@@ -201,13 +262,17 @@ def test_novel_cover_preview_url_uses_the_media_proxy(monkeypatch):
 
 # ---- the submission path that production actually uses --------------------
 @pytest.mark.asyncio
-async def test_multipart_novel_submission_shows_the_cover_in_the_review_group(
-    review_db, tmp_path
+@pytest.mark.parametrize("cover_rejected", [False, True])
+async def test_multipart_novel_submission_reaches_review_even_if_cover_is_unavailable(
+    review_db, tmp_path, cover_rejected
 ):
     novel = tmp_path / "novel.txt"
     novel.write_text("正文", encoding="utf-8")
     bot = AsyncMock()
-    bot.send_photo.return_value = _photo_message(message_id=21, file_id="COVER")
+    if cover_rejected:
+        bot.send_photo.side_effect = BadRequest("Failed to get http url content")
+    else:
+        bot.send_photo.return_value = _photo_message(message_id=21, file_id="COVER")
     bot.send_document.return_value = _document_message(message_id=22, file_id="TXT")
     control = MagicMock()
     control.message_id = 23
@@ -242,4 +307,6 @@ async def test_multipart_novel_submission_shows_the_cover_in_the_review_group(
     # empty, so publication can never count the cover twice.
     assert json.loads(row["media_json"]) == []
     assert [item["file_id"] for item in json.loads(row["documents_json"])] == ["TXT"]
-    assert 21 in json.loads(row["review_message_ids"])
+    assert row["status"] == "pending"
+    assert json.loads(row["review_message_ids"]) == ([22] if cover_rejected else [21, 22])
+    assert bot.send_message.await_args.kwargs["reply_to_message_id"] == 22
