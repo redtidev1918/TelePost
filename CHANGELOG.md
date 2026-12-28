@@ -8,6 +8,13 @@
 > 发布说明面向普通用户：写「对用户有什么改变」，不写内部实现细节（模块名、函数名、配置键）；
 > 技术细节放进代码注释或 `docs/`。每个 Release 的正文由本文件对应版本段自动生成。
 
+## [2.85.2](https://github.com/redtidev1918/TelePost/compare/v2.85.1...v2.85.2) (2026-12-28)
+
+
+### Bug Fixes
+
+* **review:** keep novel submission when Telegram rejects optional cover URL ([#412](https://github.com/redtidev1918/TelePost/issues/412)) ([6b68d52](https://github.com/redtidev1918/TelePost/commit/6b68d52d8a8c2c6d641ae3a9665a6ea9f961e251))
+
 ## [2.85.1](https://github.com/redtidev1918/TelePost/compare/v2.85.0...v2.85.1) (2026-11-29)
 
 
