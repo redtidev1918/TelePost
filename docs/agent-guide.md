@@ -804,3 +804,20 @@ TelePost must not reimplement Telegraph rendering and pagination.
   submitter/username/display name/internal id；anonymous 投稿在页内零身份泄漏。
 - 预览 URL 属于 Publication（`publication_previews`），绝不写入 mutable
   Submission；refetch 仅 current head 的发布才生成预览，superseded 代不产生。
+
+## Read-only review failure diagnostics
+
+For one failed review with a known internal review ID, run on the machine
+holding that bot's database:
+
+```sh
+python scripts/diagnose_review_failure.py --db /path/to/submissions.db --review-id 123
+```
+
+The command opens SQLite read-only and emits one JSON record for the latest
+`review.failed` event. It reports only a timestamp, fixed status and cause
+codes, and bounded counts/timing. It never prints the raw audit detail,
+exception message, remote URL, request, or submission content. Exit 1 means
+no matching event; exit 2 means the diagnostic is unavailable. Neither is
+permission to retry or publish the submission. Use this instead of dumping
+audit rows into a ticket or sending them to an assistant.
