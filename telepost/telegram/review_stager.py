@@ -25,6 +25,7 @@ from telegram import (
 from telegram.error import BadRequest, NetworkError, RetryAfter
 
 from ..application.review_queue import work_id_from_link
+from .delivery.executor import is_remote_fetch_error
 from .delivery.preparation import (
     PHOTO_MAX_BYTES,
     cleanup_prepared_dicts,
@@ -755,11 +756,31 @@ class TelegramReviewStager:
                         if (self._thread and last_message_id is not None) else None
                     )
                     single_caption = chunk_caption if within == 0 else None
-                    single = await (
-                        self._local_single(item, single_caption, spoiler, item_reply)
-                        if local else
-                        self._file_id_single(item, single_caption, spoiler, item_reply)
-                    )
+                    try:
+                        single = await (
+                            self._local_single(item, single_caption, spoiler, item_reply)
+                            if local else
+                            self._file_id_single(item, single_caption, spoiler, item_reply)
+                        )
+                    except BadRequest as exc:
+                        # An explicitly rejected URL cover is presentation only.
+                        # Keep the caption and send the actual draft for review.
+                        # Never suppress ambiguous network errors or a sole item.
+                        if (
+                            not is_album
+                            and _is_remote_item(item)
+                            and item.get("staging_only")
+                            and item.get("presentation_only")
+                            and any(
+                                not later.get("staging_only")
+                                for _, following in runs[run_index + 1:]
+                                for later in following
+                            )
+                            and is_remote_fetch_error(exc)
+                        ):
+                            logger.warning("optional review cover skipped after Telegram URL fetch rejection")
+                            continue
+                        raise
                     messages.append(single)
                     message_ids.append(single.message_id)
                     last_message_id = single.message_id
@@ -768,6 +789,8 @@ class TelegramReviewStager:
                     message_ids.append(message.message_id)
                 last_message_id = messages[-1].message_id
 
+            if not messages:
+                continue  # the next real preview still owns the initial caption
             for message, item in zip(messages, chunk):
                 fid = file_id_of(message)
                 if not fid:

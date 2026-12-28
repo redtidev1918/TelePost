@@ -735,7 +735,8 @@ submission and never becomes part of the review's staged media.
   资产取 `source_url`（经媒体代理），作为 **URL 照片** 先发给审核群，再发 TXT
   document。该封面是 `staging_only` 展示项，绝不写入 `media_json`/`documents_json`
   （发布侧从 canonical asset 自建 root，不能重复计数）；`QueueCommand.media_assets`
-  是唯一来源，畸形/缺失资产静默跳过，绝不因此让投稿失败。
+  是唯一来源，畸形/缺失资产静默跳过，绝不因此让投稿失败。 Telegram 明确拒绝抓取
+  可选封面时，正文说明随 TXT 进审核；网络超时或正文投递失败仍按原规则处理。
 - **Fallback card 是展示层职责**：`NOVEL_FALLBACK_CARD_ENABLED`（默认开）
   控制；Pillow 固定尺寸 RGB 渲染、临时文件发布后清理；渲染失败返回
   `None` → text-only root + TXT reply，绝不把 Publication 判失败。

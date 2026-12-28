@@ -48,6 +48,7 @@ logger = logging.getLogger(__name__)
 REMOTE_FETCH_ERROR_MARKERS = (
     "webpage_curl_failed",
     "failed to fetch",
+    "failed to get http url content",
     "failed to download",
     "source url",
     "url_fetch",

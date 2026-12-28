@@ -37,6 +37,7 @@ def _remote_item():
 def test_recognizes_telegram_url_fetch_failure():
     assert is_remote_fetch_error(RuntimeError("webpage_curl_failed"))
     assert is_remote_fetch_error(RuntimeError("Failed to fetch media URL"))
+    assert is_remote_fetch_error(RuntimeError("Failed to get http url content"))
     assert not is_remote_fetch_error(RuntimeError("photo_too_big"))
 
 
